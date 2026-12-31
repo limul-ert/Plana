@@ -1,6 +1,7 @@
-﻿import { useEffect, useRef, useState } from 'react'
+﻿import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { useProjectStore } from '../../store/useProjectStore'
 import { useUIStore } from '../../store/useUIStore'
+import { isPointInPolygon } from '../../engine/geometry'
 import type { Point2D } from '../../types'
 
 const GRID_CM = 50
@@ -14,23 +15,35 @@ export default function FloorCanvas2D() {
   const project = useProjectStore((s) => s.project)
   const activeFloorLevel = useProjectStore((s) => s.activeFloorLevel)
   const addWall = useProjectStore((s) => s.addWall)
+  const addRoom = useProjectStore((s) => s.addRoom)
 
   const activeTool = useUIStore((s) => s.activeTool)
   const zoom = useUIStore((s) => s.zoom)
+  const cursorCm = useUIStore((s) => s.cursorCm)
   const setCursorCm = useUIStore((s) => s.setCursorCm)
+  const selectedRoomId = useUIStore((s) => s.selectedRoomId)
+  const setSelectedRoomId = useUIStore((s) => s.setSelectedRoomId)
 
   const activeFloor =
     project.floors.find((f) => f.level === activeFloorLevel) ?? project.floors[0]
 
   const [dragStart, setDragStart] = useState<Point2D | null>(null)
   const [dragCurrent, setDragCurrent] = useState<Point2D | null>(null)
+  const [roomDraft, setRoomDraft] = useState<Point2D[]>([])
+
+  useEffect(() => {
+    if (activeTool !== 'room') setRoomDraft([])
+  }, [activeTool])
 
   useEffect(() => {
     const el = canvasRef.current?.parentElement
     if (!el) return
     const ro = new ResizeObserver((entries) => {
       const { width, height } = entries[0].contentRect
-      setSize({ width: Math.max(300, Math.floor(width)), height: Math.max(300, Math.floor(height)) })
+      setSize({
+        width: Math.max(300, Math.floor(width)),
+        height: Math.max(300, Math.floor(height)),
+      })
     })
     ro.observe(el)
     return () => ro.disconnect()
@@ -41,6 +54,18 @@ export default function FloorCanvas2D() {
     const x = (clientX - rect.left) / zoom
     const y = (clientY - rect.top) / zoom
     return { x: snap(x), y: snap(y) }
+  }
+
+  const finishRoom = (pts: Point2D[]) => {
+    const cleaned: Point2D[] = []
+    for (const pt of pts) {
+      const prev = cleaned[cleaned.length - 1]
+      if (!prev || Math.hypot(pt.x - prev.x, pt.y - prev.y) > 1) {
+        cleaned.push(pt)
+      }
+    }
+    if (cleaned.length >= 3) addRoom(cleaned)
+    setRoomDraft([])
   }
 
   useEffect(() => {
@@ -78,6 +103,37 @@ export default function FloorCanvas2D() {
       ctx.stroke()
     }
 
+    for (const room of activeFloor.rooms) {
+      if (room.polygon.length < 3) continue
+      const isSelected = room.id === selectedRoomId
+
+      ctx.beginPath()
+      room.polygon.forEach((pt, idx) => {
+        const px = pt.x * zoom
+        const py = pt.y * zoom
+        if (idx === 0) ctx.moveTo(px, py)
+        else ctx.lineTo(px, py)
+      })
+      ctx.closePath()
+      ctx.fillStyle = isSelected ? 'rgba(59, 130, 246, 0.25)' : 'rgba(59, 130, 246, 0.10)'
+      ctx.fill()
+      ctx.strokeStyle = isSelected ? '#60a5fa' : '#3b82f6'
+      ctx.lineWidth = isSelected ? 2 : 1.5
+      ctx.stroke()
+
+      const cx =
+        room.polygon.reduce((sum, p) => sum + p.x, 0) / room.polygon.length
+      const cy =
+        room.polygon.reduce((sum, p) => sum + p.y, 0) / room.polygon.length
+
+      ctx.fillStyle = isSelected ? '#dbeafe' : '#93c5fd'
+      ctx.font = '11px system-ui, sans-serif'
+      ctx.textAlign = 'center'
+      ctx.fillText(room.name, cx * zoom, cy * zoom - 6)
+      ctx.fillStyle = '#cbd5e1'
+      ctx.fillText(`${room.area} m²`, cx * zoom, cy * zoom + 10)
+    }
+
     for (const w of activeFloor.walls) {
       ctx.strokeStyle = '#e2e8f0'
       ctx.lineWidth = Math.max(2, w.thickness * zoom)
@@ -99,28 +155,94 @@ export default function FloorCanvas2D() {
       ctx.stroke()
       ctx.setLineDash([])
     }
-  }, [size, activeFloor.walls, zoom, dragStart, dragCurrent])
 
-  const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (activeTool !== 'wall') return
+    if (activeTool === 'room' && roomDraft.length > 0) {
+      ctx.strokeStyle = '#38bdf8'
+      ctx.lineWidth = 1.5
+      ctx.setLineDash([4, 4])
+      ctx.beginPath()
+      roomDraft.forEach((pt, idx) => {
+        if (idx === 0) ctx.moveTo(pt.x * zoom, pt.y * zoom)
+        else ctx.lineTo(pt.x * zoom, pt.y * zoom)
+      })
+      ctx.lineTo(cursorCm.x * zoom, cursorCm.y * zoom)
+      ctx.stroke()
+      ctx.setLineDash([])
+
+      roomDraft.forEach((pt, idx) => {
+        ctx.beginPath()
+        ctx.arc(pt.x * zoom, pt.y * zoom, idx === 0 ? 5 : 3, 0, Math.PI * 2)
+        ctx.fillStyle = idx === 0 ? '#38bdf8' : '#94a3b8'
+        ctx.fill()
+      })
+    }
+  }, [
+    size,
+    activeFloor.walls,
+    activeFloor.rooms,
+    zoom,
+    dragStart,
+    dragCurrent,
+    activeTool,
+    roomDraft,
+    cursorCm,
+    selectedRoomId,
+  ])
+
+  const handleMouseDown = (e: MouseEvent<HTMLCanvasElement>) => {
     const p = pxToCm(e.clientX, e.clientY)
-    setDragStart(p)
-    setDragCurrent(p)
+
+    if (activeTool === 'select') {
+      const hit = [...activeFloor.rooms]
+        .reverse()
+        .find((r) => isPointInPolygon(p, r.polygon))
+      setSelectedRoomId(hit ? hit.id : null)
+      return
+    }
+
+    if (activeTool === 'wall') {
+      setDragStart(p)
+      setDragCurrent(p)
+      return
+    }
+
+    if (activeTool === 'room') {
+      if (e.detail >= 2) {
+        finishRoom(roomDraft)
+        return
+      }
+      if (roomDraft.length >= 3) {
+        const first = roomDraft[0]
+        if (Math.hypot(p.x - first.x, p.y - first.y) <= 30) {
+          finishRoom(roomDraft)
+          return
+        }
+      }
+      setRoomDraft((prev) => [...prev, p])
+    }
   }
 
-  const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
+  const handleMouseMove = (e: MouseEvent<HTMLCanvasElement>) => {
     const p = pxToCm(e.clientX, e.clientY)
     setCursorCm(p)
     if (dragStart) setDragCurrent(p)
   }
 
   const handleMouseUp = () => {
+    if (activeTool !== 'wall') return
     if (!dragStart || !dragCurrent) return
     const dist = Math.hypot(dragCurrent.x - dragStart.x, dragCurrent.y - dragStart.y)
     if (dist >= SNAP_CM) addWall(dragStart, dragCurrent)
     setDragStart(null)
     setDragCurrent(null)
   }
+
+  const cursorClass =
+    activeTool === 'select'
+      ? 'cursor-default block'
+      : activeTool === 'wall'
+        ? 'cursor-crosshair block'
+        : 'cursor-copy block'
 
   return (
     <div className="relative w-full h-full overflow-hidden bg-slate-900">
@@ -135,7 +257,7 @@ export default function FloorCanvas2D() {
             setDragCurrent(null)
           }
         }}
-        className={activeTool === 'wall' ? 'cursor-crosshair block' : 'cursor-default block'}
+        className={cursorClass}
       />
     </div>
   )

@@ -1,9 +1,10 @@
-﻿import { MousePointer2, BrickWall } from 'lucide-react'
+﻿import { MousePointer2, BrickWall, Pentagon } from 'lucide-react'
 import { useUIStore, type ToolType } from '../../store/useUIStore'
 
 const tools: { id: ToolType; label: string; icon: typeof MousePointer2 }[] = [
   { id: 'select', label: 'Pilih', icon: MousePointer2 },
   { id: 'wall', label: 'Dinding', icon: BrickWall },
+  { id: 'room', label: 'Ruangan', icon: Pentagon },
 ]
 
 export default function ToolbarLeft() {

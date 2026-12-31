@@ -12,6 +12,9 @@ export default function StatusBar() {
       <div className="flex items-center gap-4">
         <span>Tool: <strong className="text-slate-200 capitalize">{activeTool}</strong></span>
         <span>Lantai: <strong className="text-slate-200">{activeFloorLevel}</strong></span>
+        {activeTool === 'room' && (
+          <span className="text-blue-400">Klik titik sudut • klik ganda / titik awal untuk tutup</span>
+        )}
       </div>
       <div className="flex items-center gap-4 font-mono">
         <span>X: {cursorCm.x} cm</span>

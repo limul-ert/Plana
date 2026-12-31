@@ -1,5 +1,6 @@
 ﻿import { create } from 'zustand'
 import type { Project, Floor, Wall, Point2D } from '../types'
+import { polygonAreaM2 } from '../engine/geometry'
 
 const makeId = () => Math.random().toString(36).slice(2, 10)
 
@@ -31,6 +32,9 @@ interface ProjectState {
   setActiveFloor: (level: number) => void
   addWall: (start: Point2D, end: Point2D) => void
   removeWall: (wallId: string) => void
+  addRoom: (polygon: Point2D[], name?: string) => void
+  removeRoom: (roomId: string) => void
+  updateRoomName: (roomId: string, name: string) => void
   addFloor: () => void
   resetProject: () => void
 }
@@ -71,6 +75,56 @@ export const useProjectStore = create<ProjectState>((set) => ({
         return {
           ...floor,
           walls: floor.walls.filter((w) => w.id !== wallId),
+        }
+      })
+      return {
+        project: { ...state.project, floors, updatedAt: new Date() },
+      }
+    }),
+
+  addRoom: (polygon, name) =>
+    set((state) => {
+      if (polygon.length < 3) return state
+      const activeFloor = state.project.floors.find(
+        (f) => f.level === state.activeFloorLevel
+      )
+      const roomName = name ?? `Ruangan ${(activeFloor?.rooms.length ?? 0) + 1}`
+      const newRoom = {
+        id: makeId(),
+        name: roomName,
+        polygon,
+        area: polygonAreaM2(polygon),
+      }
+      const floors = state.project.floors.map((floor) => {
+        if (floor.level !== state.activeFloorLevel) return floor
+        return { ...floor, rooms: [...floor.rooms, newRoom] }
+      })
+      return {
+        project: { ...state.project, floors, updatedAt: new Date() },
+      }
+    }),
+
+  removeRoom: (roomId) =>
+    set((state) => {
+      const floors = state.project.floors.map((floor) => {
+        if (floor.level !== state.activeFloorLevel) return floor
+        return {
+          ...floor,
+          rooms: floor.rooms.filter((r) => r.id !== roomId),
+        }
+      })
+      return {
+        project: { ...state.project, floors, updatedAt: new Date() },
+      }
+    }),
+
+  updateRoomName: (roomId, name) =>
+    set((state) => {
+      const floors = state.project.floors.map((floor) => {
+        if (floor.level !== state.activeFloorLevel) return floor
+        return {
+          ...floor,
+          rooms: floor.rooms.map((r) => (r.id === roomId ? { ...r, name } : r)),
         }
       })
       return {
