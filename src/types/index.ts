@@ -8,6 +8,7 @@ export interface Point2D {
 export interface ProjectSettings {
   city: string
   quality: QualityTier
+  pricePerM2: number
 }
 
 export interface Project {
@@ -82,4 +83,13 @@ export interface MaterialPrice {
   name: string
   unit: string
   price: number
+}
+
+export interface RABPerM2Summary {
+  areaM2: number
+  pricePerM2: number
+  subtotal: number
+  contingencyRate: number
+  contingency: number
+  grandTotal: number
 }

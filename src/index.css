@@ -1,6 +1,43 @@
-@import "tailwindcss";
+﻿@import "tailwindcss";
 
-/* Base style pro-teknis: font sans yang rapi, background gelap/terang nanti diatur di App */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --canvas: #f6f5f1;
+  --surface: #ffffff;
+  --panel: #efede7;
+  --ink: #18181b;
+  --muted: #6b6a65;
+  --line: #dedbd2;
+  --accent: #0f5c4d;
+  --accent-soft: #e3efe9;
+  --accent-fg: #ffffff;
+}
+
+.dark {
+  --canvas: #101113;
+  --surface: #17181b;
+  --panel: #141518;
+  --ink: #f1f0ec;
+  --muted: #9a9890;
+  --line: #27282c;
+  --accent: #3b82f6;
+  --accent-soft: rgba(59, 130, 246, 0.16);
+  --accent-fg: #ffffff;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-panel: var(--panel);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-fg: var(--accent-fg);
+}
+
 @layer base {
   html,
   body,
@@ -10,7 +47,9 @@
   }
 
   body {
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background-color: var(--canvas);
+    color: var(--ink);
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     -webkit-font-smoothing: antialiased;
   }
 }

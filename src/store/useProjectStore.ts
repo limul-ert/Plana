@@ -1,6 +1,7 @@
 ﻿import { create } from 'zustand'
-import type { Project, Floor, Wall, Point2D } from '../types'
+import type { Project, Floor, Wall, Point2D, QualityTier } from '../types'
 import { polygonAreaM2 } from '../engine/geometry'
+import { DEFAULT_PRICE_PER_M2 } from '../engine/rabEngine'
 
 const makeId = () => Math.random().toString(36).slice(2, 10)
 
@@ -22,6 +23,7 @@ const createDefaultProject = (): Project => ({
   settings: {
     city: 'Jakarta',
     quality: 'medium',
+    pricePerM2: DEFAULT_PRICE_PER_M2.medium,
   },
 })
 
@@ -29,6 +31,8 @@ interface ProjectState {
   project: Project
   activeFloorLevel: number
   setProjectName: (name: string) => void
+  setQuality: (quality: QualityTier) => void
+  setPricePerM2: (price: number) => void
   setActiveFloor: (level: number) => void
   addWall: (start: Point2D, end: Point2D) => void
   removeWall: (wallId: string) => void
@@ -46,6 +50,31 @@ export const useProjectStore = create<ProjectState>((set) => ({
   setProjectName: (name) =>
     set((state) => ({
       project: { ...state.project, name, updatedAt: new Date() },
+    })),
+
+  setQuality: (quality) =>
+    set((state) => ({
+      project: {
+        ...state.project,
+        settings: {
+          ...state.project.settings,
+          quality,
+          pricePerM2: DEFAULT_PRICE_PER_M2[quality],
+        },
+        updatedAt: new Date(),
+      },
+    })),
+
+  setPricePerM2: (price) =>
+    set((state) => ({
+      project: {
+        ...state.project,
+        settings: {
+          ...state.project.settings,
+          pricePerM2: Math.max(0, Math.round(price)),
+        },
+        updatedAt: new Date(),
+      },
     })),
 
   setActiveFloor: (level) => set({ activeFloorLevel: level }),

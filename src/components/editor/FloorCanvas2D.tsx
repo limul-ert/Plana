@@ -18,6 +18,7 @@ export default function FloorCanvas2D() {
   const addRoom = useProjectStore((s) => s.addRoom)
 
   const activeTool = useUIStore((s) => s.activeTool)
+  const theme = useUIStore((s) => s.theme)
   const zoom = useUIStore((s) => s.zoom)
   const cursorCm = useUIStore((s) => s.cursorCm)
   const setCursorCm = useUIStore((s) => s.setCursorCm)
@@ -74,6 +75,7 @@ export default function FloorCanvas2D() {
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
+    const isLight = theme === 'light'
     const dpr = window.devicePixelRatio || 1
     canvas.width = size.width * dpr
     canvas.height = size.height * dpr
@@ -81,14 +83,20 @@ export default function FloorCanvas2D() {
     canvas.style.height = `${size.height}px`
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
-    ctx.fillStyle = '#0f172a'
+    ctx.fillStyle = isLight ? '#f6f5f1' : '#101113'
     ctx.fillRect(0, 0, size.width, size.height)
 
     const stepPx = GRID_CM * zoom
     ctx.lineWidth = 1
     for (let x = 0; x < size.width; x += stepPx) {
       const isMajor = Math.round(x / zoom) % 100 === 0
-      ctx.strokeStyle = isMajor ? '#1e293b' : '#172033'
+      ctx.strokeStyle = isLight
+        ? isMajor
+          ? '#dedbd2'
+          : '#ebe8e0'
+        : isMajor
+          ? '#27282c'
+          : '#18191c'
       ctx.beginPath()
       ctx.moveTo(x + 0.5, 0)
       ctx.lineTo(x + 0.5, size.height)
@@ -96,7 +104,13 @@ export default function FloorCanvas2D() {
     }
     for (let y = 0; y < size.height; y += stepPx) {
       const isMajor = Math.round(y / zoom) % 100 === 0
-      ctx.strokeStyle = isMajor ? '#1e293b' : '#172033'
+      ctx.strokeStyle = isLight
+        ? isMajor
+          ? '#dedbd2'
+          : '#ebe8e0'
+        : isMajor
+          ? '#27282c'
+          : '#18191c'
       ctx.beginPath()
       ctx.moveTo(0, y + 0.5)
       ctx.lineTo(size.width, y + 0.5)
@@ -115,9 +129,21 @@ export default function FloorCanvas2D() {
         else ctx.lineTo(px, py)
       })
       ctx.closePath()
-      ctx.fillStyle = isSelected ? 'rgba(59, 130, 246, 0.25)' : 'rgba(59, 130, 246, 0.10)'
+      ctx.fillStyle = isLight
+        ? isSelected
+          ? 'rgba(15, 92, 77, 0.18)'
+          : 'rgba(15, 92, 77, 0.08)'
+        : isSelected
+          ? 'rgba(59, 130, 246, 0.24)'
+          : 'rgba(59, 130, 246, 0.10)'
       ctx.fill()
-      ctx.strokeStyle = isSelected ? '#60a5fa' : '#3b82f6'
+      ctx.strokeStyle = isLight
+        ? isSelected
+          ? '#0f5c4d'
+          : '#4b8c7d'
+        : isSelected
+          ? '#60a5fa'
+          : '#3b82f6'
       ctx.lineWidth = isSelected ? 2 : 1.5
       ctx.stroke()
 
@@ -126,16 +152,17 @@ export default function FloorCanvas2D() {
       const cy =
         room.polygon.reduce((sum, p) => sum + p.y, 0) / room.polygon.length
 
-      ctx.fillStyle = isSelected ? '#dbeafe' : '#93c5fd'
-      ctx.font = '11px system-ui, sans-serif'
+      ctx.fillStyle = isLight ? '#18181b' : '#e4e4e7'
+      ctx.font = '600 11px system-ui, sans-serif'
       ctx.textAlign = 'center'
       ctx.fillText(room.name, cx * zoom, cy * zoom - 6)
-      ctx.fillStyle = '#cbd5e1'
+      ctx.fillStyle = isLight ? '#52525b' : '#a1a1aa'
+      ctx.font = '11px ui-monospace, monospace'
       ctx.fillText(`${room.area} m²`, cx * zoom, cy * zoom + 10)
     }
 
     for (const w of activeFloor.walls) {
-      ctx.strokeStyle = '#e2e8f0'
+      ctx.strokeStyle = isLight ? '#18181b' : '#f1f0ec'
       ctx.lineWidth = Math.max(2, w.thickness * zoom)
       ctx.lineCap = 'round'
       ctx.beginPath()
@@ -145,7 +172,7 @@ export default function FloorCanvas2D() {
     }
 
     if (dragStart && dragCurrent) {
-      ctx.strokeStyle = '#60a5fa'
+      ctx.strokeStyle = isLight ? '#0f5c4d' : '#60a5fa'
       ctx.lineWidth = Math.max(2, 15 * zoom)
       ctx.lineCap = 'round'
       ctx.setLineDash([6, 6])
@@ -157,7 +184,7 @@ export default function FloorCanvas2D() {
     }
 
     if (activeTool === 'room' && roomDraft.length > 0) {
-      ctx.strokeStyle = '#38bdf8'
+      ctx.strokeStyle = isLight ? '#0f5c4d' : '#38bdf8'
       ctx.lineWidth = 1.5
       ctx.setLineDash([4, 4])
       ctx.beginPath()
@@ -172,7 +199,7 @@ export default function FloorCanvas2D() {
       roomDraft.forEach((pt, idx) => {
         ctx.beginPath()
         ctx.arc(pt.x * zoom, pt.y * zoom, idx === 0 ? 5 : 3, 0, Math.PI * 2)
-        ctx.fillStyle = idx === 0 ? '#38bdf8' : '#94a3b8'
+        ctx.fillStyle = idx === 0 ? (isLight ? '#0f5c4d' : '#38bdf8') : '#94a3b8'
         ctx.fill()
       })
     }
@@ -187,6 +214,7 @@ export default function FloorCanvas2D() {
     roomDraft,
     cursorCm,
     selectedRoomId,
+    theme,
   ])
 
   const handleMouseDown = (e: MouseEvent<HTMLCanvasElement>) => {
@@ -245,7 +273,7 @@ export default function FloorCanvas2D() {
         : 'cursor-copy block'
 
   return (
-    <div className="relative w-full h-full overflow-hidden bg-slate-900">
+    <div className="relative w-full h-full overflow-hidden bg-canvas">
       <canvas
         ref={canvasRef}
         onMouseDown={handleMouseDown}

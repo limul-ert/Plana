@@ -3,16 +3,19 @@ import { Canvas } from '@react-three/fiber'
 import { Grid, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import { useProjectStore } from '../../store/useProjectStore'
+import { useUIStore } from '../../store/useUIStore'
 import type { Floor, Room, Wall } from '../../types'
 
 function WallMesh({
   wall,
   yOffset,
   isActive,
+  isLight,
 }: {
   wall: Wall
   yOffset: number
   isActive: boolean
+  isLight: boolean
 }) {
   const dx = (wall.end.x - wall.start.x) / 100
   const dz = (wall.end.y - wall.start.y) / 100
@@ -25,13 +28,21 @@ function WallMesh({
   const midZ = (wall.start.y + wall.end.y) / 200
   const angle = Math.atan2(-dz, dx)
 
+  const color = isLight
+    ? isActive
+      ? '#ffffff'
+      : '#d6d3cb'
+    : isActive
+      ? '#e4e4e7'
+      : '#64748b'
+
   return (
     <mesh position={[midX, yOffset + height / 2, midZ]} rotation={[0, angle, 0]}>
       <boxGeometry args={[length + thickness * 0.5, height, thickness]} />
       <meshStandardMaterial
-        color={isActive ? '#e2e8f0' : '#64748b'}
-        roughness={0.75}
-        metalness={0.05}
+        color={color}
+        roughness={0.85}
+        metalness={0.02}
         transparent={!isActive}
         opacity={isActive ? 1 : 0.45}
       />
@@ -43,10 +54,12 @@ function RoomSlab({
   room,
   yOffset,
   isActive,
+  isLight,
 }: {
   room: Room
   yOffset: number
   isActive: boolean
+  isLight: boolean
 }) {
   const geometry = useMemo(() => {
     const shape = new THREE.Shape()
@@ -70,16 +83,32 @@ function RoomSlab({
       position={[0, yOffset - 0.06, 0]}
     >
       <meshStandardMaterial
-        color={isActive ? '#3b82f6' : '#475569'}
+        color={
+          isLight
+            ? isActive
+              ? '#0f5c4d'
+              : '#94a3b8'
+            : isActive
+              ? '#3b82f6'
+              : '#475569'
+        }
         transparent
-        opacity={isActive ? 0.45 : 0.25}
+        opacity={isActive ? (isLight ? 0.28 : 0.45) : 0.2}
         side={THREE.DoubleSide}
       />
     </mesh>
   )
 }
 
-function FloorGroup({ floor, isActive }: { floor: Floor; isActive: boolean }) {
+function FloorGroup({
+  floor,
+  isActive,
+  isLight,
+}: {
+  floor: Floor
+  isActive: boolean
+  isLight: boolean
+}) {
   const yOffset = floor.level * (floor.height / 100)
   return (
     <group>
@@ -91,6 +120,7 @@ function FloorGroup({ floor, isActive }: { floor: Floor; isActive: boolean }) {
             room={room}
             yOffset={yOffset}
             isActive={isActive}
+            isLight={isLight}
           />
         ))}
       {floor.walls.map((wall) => (
@@ -99,6 +129,7 @@ function FloorGroup({ floor, isActive }: { floor: Floor; isActive: boolean }) {
           wall={wall}
           yOffset={yOffset}
           isActive={isActive}
+          isLight={isLight}
         />
       ))}
     </group>
@@ -108,6 +139,9 @@ function FloorGroup({ floor, isActive }: { floor: Floor; isActive: boolean }) {
 export default function FloorViewer3D() {
   const project = useProjectStore((s) => s.project)
   const activeFloorLevel = useProjectStore((s) => s.activeFloorLevel)
+  const theme = useUIStore((s) => s.theme)
+  const isLight = theme === 'light'
+  const bgColor = isLight ? '#ebe8e0' : '#101113'
 
   const bounds = useMemo(() => {
     let minX = Infinity
@@ -161,7 +195,7 @@ export default function FloorViewer3D() {
   }, [project.floors])
 
   return (
-    <div className="relative w-full h-full bg-[#0b1220]">
+    <div className="relative w-full h-full" style={{ backgroundColor: bgColor }}>
       <Canvas
         camera={{
           position: [bounds.camX, bounds.camY, bounds.camZ],
@@ -170,17 +204,17 @@ export default function FloorViewer3D() {
           far: 200,
         }}
       >
-        <color attach="background" args={['#0b1220']} />
-        <ambientLight intensity={0.65} />
-        <directionalLight position={[12, 18, 10]} intensity={1.4} />
-        <directionalLight position={[-10, 8, -12]} intensity={0.45} />
+        <color attach="background" args={[bgColor]} />
+        <ambientLight intensity={isLight ? 0.85 : 0.65} />
+        <directionalLight position={[12, 18, 10]} intensity={isLight ? 1.1 : 1.4} />
+        <directionalLight position={[-10, 8, -12]} intensity={0.4} />
 
         <Grid
           args={[60, 60]}
           cellSize={0.5}
-          cellColor="#1e293b"
+          cellColor={isLight ? '#d5d1c6' : '#1e293b'}
           sectionSize={2}
-          sectionColor="#334155"
+          sectionColor={isLight ? '#b9b4a5' : '#334155'}
           fadeDistance={45}
           infiniteGrid
           position={[bounds.centerX, -0.065, bounds.centerZ]}
@@ -191,6 +225,7 @@ export default function FloorViewer3D() {
             key={floor.id}
             floor={floor}
             isActive={floor.level === activeFloorLevel}
+            isLight={isLight}
           />
         ))}
 
@@ -205,19 +240,19 @@ export default function FloorViewer3D() {
 
       {!bounds.hasData && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-          <div className="rounded-xl border border-slate-700 bg-slate-900/90 px-5 py-4 text-center space-y-1">
-            <div className="text-sm font-semibold text-slate-200">
+          <div className="rounded-md border border-line bg-surface/95 px-5 py-4 text-center space-y-1 shadow-sm">
+            <div className="text-sm font-semibold text-ink">
               Belum ada geometri 3D
             </div>
-            <div className="text-xs text-slate-400">
+            <div className="text-xs text-muted">
               Kembali ke tampilan 2D, gambar dinding atau ruangan dulu.
             </div>
           </div>
         </div>
       )}
 
-      <div className="absolute bottom-3 left-3 rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-1.5 text-[11px] text-slate-400 pointer-events-none">
-        Drag kiri: putar • Drag kanan: geser • Scroll: zoom
+      <div className="absolute bottom-3 left-3 rounded-md bg-surface/90 border border-line px-3 py-1.5 text-[11px] text-muted pointer-events-none font-mono">
+        Drag kiri: orbit • Drag kanan: pan • Scroll: zoom
       </div>
     </div>
   )

@@ -1,5 +1,5 @@
 ﻿import { Link } from 'react-router-dom'
-import { ArrowLeft, Download, Save, LayoutGrid, Cuboid } from 'lucide-react'
+import { ArrowLeft, Download, Save, LayoutGrid, Cuboid, Sun, Moon } from 'lucide-react'
 import ToolbarLeft from '../components/layout/ToolbarLeft'
 import PropertiesPanel from '../components/layout/PropertiesPanel'
 import StatusBar from '../components/layout/StatusBar'
@@ -12,67 +12,80 @@ export default function EditorPage() {
   const projectName = useProjectStore((s) => s.project.name)
   const viewMode = useUIStore((s) => s.viewMode)
   const setViewMode = useUIStore((s) => s.setViewMode)
+  const theme = useUIStore((s) => s.theme)
+  const toggleTheme = useUIStore((s) => s.toggleTheme)
 
   return (
-    <div className="h-screen w-screen flex flex-col bg-slate-950 text-slate-100 overflow-hidden">
-      <header className="h-12 shrink-0 bg-slate-950 border-b border-slate-800 flex items-center justify-between px-3">
+    <div className="h-screen w-screen flex flex-col bg-canvas text-ink overflow-hidden">
+      <header className="h-11 shrink-0 bg-surface border-b border-line flex items-center justify-between px-3">
         <div className="flex items-center gap-3">
           <Link
             to="/"
-            className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition"
+            className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-muted hover:text-ink hover:bg-panel transition"
           >
-            <ArrowLeft size={14} /> Landing
+            <ArrowLeft size={14} /> Beranda
           </Link>
-          <div className="h-5 w-px bg-slate-800" />
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-bold tracking-tight text-blue-400">
+          <div className="h-4 w-px bg-line" />
+          <div className="flex items-center gap-2 text-xs">
+            <span className="font-mono font-bold tracking-wider uppercase text-accent">
               Plana
             </span>
-            <span className="text-slate-600">/</span>
-            <span className="text-sm text-slate-300 truncate max-w-[240px]">
+            <span className="text-muted">/</span>
+            <span className="text-ink font-medium truncate max-w-[240px]">
               {projectName}
             </span>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="flex items-center rounded-lg border border-slate-800 bg-slate-900 p-0.5">
+        <div className="flex items-center gap-2">
+          <div className="flex items-center rounded-md border border-line bg-panel p-0.5">
             <button
               onClick={() => setViewMode('2d')}
-              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+              className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition ${
                 viewMode === '2d'
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-surface text-ink shadow-sm'
+                  : 'text-muted hover:text-ink'
               }`}
             >
-              <LayoutGrid size={14} /> 2D
+              <LayoutGrid size={13} /> 2D
             </button>
             <button
               onClick={() => setViewMode('3d')}
-              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition ${
+              className={`flex items-center gap-1.5 rounded px-2.5 py-1 text-xs font-medium transition ${
                 viewMode === '3d'
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-400 hover:text-slate-200'
+                  ? 'bg-surface text-ink shadow-sm'
+                  : 'text-muted hover:text-ink'
               }`}
             >
-              <Cuboid size={14} /> 3D
+              <Cuboid size={13} /> 3D
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="h-4 w-px bg-line mx-1" />
+
+          <button
+            onClick={toggleTheme}
+            title={theme === 'light' ? 'Ganti ke Mode Malam' : 'Ganti ke Mode Siang'}
+            className="flex items-center gap-1.5 rounded-md border border-line bg-panel hover:bg-surface px-2.5 py-1.5 text-xs text-ink transition"
+          >
+            {theme === 'light' ? <Moon size={13} /> : <Sun size={13} />}
+            <span>{theme === 'light' ? 'Malam' : 'Siang'}</span>
+          </button>
+
+          <div className="flex items-center gap-1.5">
             <button
               disabled
               title="Save ke IndexedDB (Hari berikutnya)"
-              className="flex items-center gap-1.5 rounded-md border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs text-slate-500 cursor-not-allowed"
+              className="flex items-center gap-1.5 rounded-md border border-line bg-panel px-2.5 py-1.5 text-xs text-muted opacity-60 cursor-not-allowed"
             >
-              <Save size={14} /> Simpan
+              <Save size={13} /> Simpan
             </button>
             <button
               disabled
               title="Export PDF/PNG (Fase 2)"
-              className="flex items-center gap-1.5 rounded-md border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs text-slate-500 cursor-not-allowed"
+              className="flex items-center gap-1.5 rounded-md border border-line bg-panel px-2.5 py-1.5 text-xs text-muted opacity-60 cursor-not-allowed"
             >
-              <Download size={14} /> Export
+              <Download size={13} /> Export
             </button>
           </div>
         </div>
