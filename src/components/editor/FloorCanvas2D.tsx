@@ -1,10 +1,11 @@
-﻿import { useEffect, useRef, useState, type MouseEvent } from 'react'
+﻿import { useEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { useProjectStore } from '../../store/useProjectStore'
 import { useUIStore } from '../../store/useUIStore'
 import { isPointInPolygon } from '../../engine/geometry'
 import type { Point2D } from '../../types'
 
 const GRID_CM = 50
+const MAJOR_GRID_CM = 100
 const SNAP_CM = 10
 const snap = (value: number) => Math.round(value / SNAP_CM) * SNAP_CM
 
@@ -20,6 +21,9 @@ export default function FloorCanvas2D() {
   const activeTool = useUIStore((s) => s.activeTool)
   const theme = useUIStore((s) => s.theme)
   const zoom = useUIStore((s) => s.zoom)
+  const pan = useUIStore((s) => s.pan)
+  const setPan = useUIStore((s) => s.setPan)
+  const setCanvasSize = useUIStore((s) => s.setCanvasSize)
   const cursorCm = useUIStore((s) => s.cursorCm)
   const setCursorCm = useUIStore((s) => s.setCursorCm)
   const selectedRoomId = useUIStore((s) => s.selectedRoomId)
@@ -31,29 +35,73 @@ export default function FloorCanvas2D() {
   const [dragStart, setDragStart] = useState<Point2D | null>(null)
   const [dragCurrent, setDragCurrent] = useState<Point2D | null>(null)
   const [roomDraft, setRoomDraft] = useState<Point2D[]>([])
+  const [spaceHeld, setSpaceHeld] = useState(false)
+  const [isPanning, setIsPanning] = useState(false)
 
   useEffect(() => {
     if (activeTool !== 'room') setRoomDraft([])
   }, [activeTool])
 
   useEffect(() => {
+    const onDown = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA')) return
+      if (e.code === 'Space') {
+        e.preventDefault()
+        setSpaceHeld(true)
+      }
+    }
+    const onUp = (e: KeyboardEvent) => {
+      if (e.code === 'Space') setSpaceHeld(false)
+    }
+    window.addEventListener('keydown', onDown)
+    window.addEventListener('keyup', onUp)
+    return () => {
+      window.removeEventListener('keydown', onDown)
+      window.removeEventListener('keyup', onUp)
+    }
+  }, [])
+
+  useEffect(() => {
     const el = canvasRef.current?.parentElement
     if (!el) return
     const ro = new ResizeObserver((entries) => {
       const { width, height } = entries[0].contentRect
-      setSize({
+      const next = {
         width: Math.max(300, Math.floor(width)),
         height: Math.max(300, Math.floor(height)),
-      })
+      }
+      setSize(next)
+      setCanvasSize(next)
     })
     ro.observe(el)
     return () => ro.disconnect()
+  }, [setCanvasSize])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas) return
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault()
+      const rect = canvas.getBoundingClientRect()
+      const ui = useUIStore.getState()
+      if (e.ctrlKey || e.metaKey) {
+        const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12
+        ui.zoomAt(factor, { x: e.clientX - rect.left, y: e.clientY - rect.top })
+      } else {
+        const dx = e.shiftKey ? e.deltaY : e.deltaX
+        const dy = e.shiftKey ? 0 : e.deltaY
+        ui.setPan({ x: ui.pan.x - dx, y: ui.pan.y - dy })
+      }
+    }
+    canvas.addEventListener('wheel', onWheel, { passive: false })
+    return () => canvas.removeEventListener('wheel', onWheel)
   }, [])
 
   const pxToCm = (clientX: number, clientY: number): Point2D => {
     const rect = canvasRef.current!.getBoundingClientRect()
-    const x = (clientX - rect.left) / zoom
-    const y = (clientY - rect.top) / zoom
+    const x = (clientX - rect.left - pan.x) / zoom
+    const y = (clientY - rect.top - pan.y) / zoom
     return { x: snap(x), y: snap(y) }
   }
 
@@ -86,35 +134,59 @@ export default function FloorCanvas2D() {
     ctx.fillStyle = isLight ? '#f6f5f1' : '#101113'
     ctx.fillRect(0, 0, size.width, size.height)
 
-    const stepPx = GRID_CM * zoom
-    ctx.lineWidth = 1
-    for (let x = 0; x < size.width; x += stepPx) {
-      const isMajor = Math.round(x / zoom) % 100 === 0
-      ctx.strokeStyle = isLight
-        ? isMajor
-          ? '#dedbd2'
-          : '#ebe8e0'
-        : isMajor
-          ? '#27282c'
-          : '#18191c'
-      ctx.beginPath()
-      ctx.moveTo(x + 0.5, 0)
-      ctx.lineTo(x + 0.5, size.height)
-      ctx.stroke()
+    const left = -pan.x / zoom
+    const top = -pan.y / zoom
+    const right = (size.width - pan.x) / zoom
+    const bottom = (size.height - pan.y) / zoom
+
+    const drawGrid = (stepCm: number, color: string) => {
+      ctx.strokeStyle = color
+      ctx.lineWidth = 1
+      const startX = Math.floor(left / stepCm) * stepCm
+      for (let x = startX; x <= right; x += stepCm) {
+        const sx = Math.round(x * zoom + pan.x) + 0.5
+        ctx.beginPath()
+        ctx.moveTo(sx, 0)
+        ctx.lineTo(sx, size.height)
+        ctx.stroke()
+      }
+      const startY = Math.floor(top / stepCm) * stepCm
+      for (let y = startY; y <= bottom; y += stepCm) {
+        const sy = Math.round(y * zoom + pan.y) + 0.5
+        ctx.beginPath()
+        ctx.moveTo(0, sy)
+        ctx.lineTo(size.width, sy)
+        ctx.stroke()
+      }
     }
-    for (let y = 0; y < size.height; y += stepPx) {
-      const isMajor = Math.round(y / zoom) % 100 === 0
-      ctx.strokeStyle = isLight
-        ? isMajor
-          ? '#dedbd2'
-          : '#ebe8e0'
-        : isMajor
-          ? '#27282c'
-          : '#18191c'
+
+    drawGrid(GRID_CM, isLight ? '#ebe8e0' : '#18191c')
+    drawGrid(MAJOR_GRID_CM, isLight ? '#dedbd2' : '#27282c')
+
+    const toSx = (x: number) => x * zoom + pan.x
+    const toSy = (y: number) => y * zoom + pan.y
+
+    const drawLabel = (text: string, x: number, y: number) => {
+      ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      const w = ctx.measureText(text).width + 12
+      const h = 20
+      const bx = x - w / 2
+      const by = y - h / 2
+      const r = 4
       ctx.beginPath()
-      ctx.moveTo(0, y + 0.5)
-      ctx.lineTo(size.width, y + 0.5)
-      ctx.stroke()
+      ctx.moveTo(bx + r, by)
+      ctx.arcTo(bx + w, by, bx + w, by + h, r)
+      ctx.arcTo(bx + w, by + h, bx, by + h, r)
+      ctx.arcTo(bx, by + h, bx, by, r)
+      ctx.arcTo(bx, by, bx + w, by, r)
+      ctx.closePath()
+      ctx.fillStyle = isLight ? 'rgba(24,24,27,0.92)' : 'rgba(241,240,236,0.95)'
+      ctx.fill()
+      ctx.fillStyle = isLight ? '#ffffff' : '#18181b'
+      ctx.fillText(text, x, y + 0.5)
+      ctx.textBaseline = 'alphabetic'
     }
 
     for (const room of activeFloor.rooms) {
@@ -123,8 +195,8 @@ export default function FloorCanvas2D() {
 
       ctx.beginPath()
       room.polygon.forEach((pt, idx) => {
-        const px = pt.x * zoom
-        const py = pt.y * zoom
+        const px = toSx(pt.x)
+        const py = toSy(pt.y)
         if (idx === 0) ctx.moveTo(px, py)
         else ctx.lineTo(px, py)
       })
@@ -155,32 +227,43 @@ export default function FloorCanvas2D() {
       ctx.fillStyle = isLight ? '#18181b' : '#e4e4e7'
       ctx.font = '600 11px system-ui, sans-serif'
       ctx.textAlign = 'center'
-      ctx.fillText(room.name, cx * zoom, cy * zoom - 6)
+      ctx.fillText(room.name, toSx(cx), toSy(cy) - 6)
       ctx.fillStyle = isLight ? '#52525b' : '#a1a1aa'
       ctx.font = '11px ui-monospace, monospace'
-      ctx.fillText(`${room.area} m²`, cx * zoom, cy * zoom + 10)
+      ctx.fillText(`${room.area} m²`, toSx(cx), toSy(cy) + 10)
     }
 
     for (const w of activeFloor.walls) {
       ctx.strokeStyle = isLight ? '#18181b' : '#f1f0ec'
-      ctx.lineWidth = Math.max(2, w.thickness * zoom)
+      ctx.lineWidth = Math.max(1.5, w.thickness * zoom)
       ctx.lineCap = 'round'
       ctx.beginPath()
-      ctx.moveTo(w.start.x * zoom, w.start.y * zoom)
-      ctx.lineTo(w.end.x * zoom, w.end.y * zoom)
+      ctx.moveTo(toSx(w.start.x), toSy(w.start.y))
+      ctx.lineTo(toSx(w.end.x), toSy(w.end.y))
       ctx.stroke()
     }
 
     if (dragStart && dragCurrent) {
+      const x1 = toSx(dragStart.x)
+      const y1 = toSy(dragStart.y)
+      const x2 = toSx(dragCurrent.x)
+      const y2 = toSy(dragCurrent.y)
+
       ctx.strokeStyle = isLight ? '#0f5c4d' : '#60a5fa'
       ctx.lineWidth = Math.max(2, 15 * zoom)
       ctx.lineCap = 'round'
       ctx.setLineDash([6, 6])
       ctx.beginPath()
-      ctx.moveTo(dragStart.x * zoom, dragStart.y * zoom)
-      ctx.lineTo(dragCurrent.x * zoom, dragCurrent.y * zoom)
+      ctx.moveTo(x1, y1)
+      ctx.lineTo(x2, y2)
       ctx.stroke()
       ctx.setLineDash([])
+
+      const lenM =
+        Math.hypot(dragCurrent.x - dragStart.x, dragCurrent.y - dragStart.y) / 100
+      if (lenM > 0.001) {
+        drawLabel(`${lenM.toFixed(2)} m`, (x1 + x2) / 2, (y1 + y2) / 2 - 16)
+      }
     }
 
     if (activeTool === 'room' && roomDraft.length > 0) {
@@ -189,25 +272,38 @@ export default function FloorCanvas2D() {
       ctx.setLineDash([4, 4])
       ctx.beginPath()
       roomDraft.forEach((pt, idx) => {
-        if (idx === 0) ctx.moveTo(pt.x * zoom, pt.y * zoom)
-        else ctx.lineTo(pt.x * zoom, pt.y * zoom)
+        if (idx === 0) ctx.moveTo(toSx(pt.x), toSy(pt.y))
+        else ctx.lineTo(toSx(pt.x), toSy(pt.y))
       })
-      ctx.lineTo(cursorCm.x * zoom, cursorCm.y * zoom)
+      ctx.lineTo(toSx(cursorCm.x), toSy(cursorCm.y))
       ctx.stroke()
       ctx.setLineDash([])
 
       roomDraft.forEach((pt, idx) => {
         ctx.beginPath()
-        ctx.arc(pt.x * zoom, pt.y * zoom, idx === 0 ? 5 : 3, 0, Math.PI * 2)
-        ctx.fillStyle = idx === 0 ? (isLight ? '#0f5c4d' : '#38bdf8') : '#94a3b8'
+        ctx.arc(toSx(pt.x), toSy(pt.y), idx === 0 ? 5 : 3, 0, Math.PI * 2)
+        ctx.fillStyle =
+          idx === 0 ? (isLight ? '#0f5c4d' : '#38bdf8') : '#94a3b8'
         ctx.fill()
       })
+
+      const last = roomDraft[roomDraft.length - 1]
+      const segLenM =
+        Math.hypot(cursorCm.x - last.x, cursorCm.y - last.y) / 100
+      if (segLenM > 0.001) {
+        drawLabel(
+          `${segLenM.toFixed(2)} m`,
+          (toSx(last.x) + toSx(cursorCm.x)) / 2,
+          (toSy(last.y) + toSy(cursorCm.y)) / 2 - 14
+        )
+      }
     }
   }, [
     size,
     activeFloor.walls,
     activeFloor.rooms,
     zoom,
+    pan,
     dragStart,
     dragCurrent,
     activeTool,
@@ -217,7 +313,31 @@ export default function FloorCanvas2D() {
     theme,
   ])
 
-  const handleMouseDown = (e: MouseEvent<HTMLCanvasElement>) => {
+  const handleMouseDown = (e: ReactMouseEvent<HTMLCanvasElement>) => {
+    if (e.button === 1 || (e.button === 0 && spaceHeld)) {
+      e.preventDefault()
+      const startX = e.clientX
+      const startY = e.clientY
+      const panX = pan.x
+      const panY = pan.y
+      setIsPanning(true)
+      const onMove = (ev: MouseEvent) => {
+        setPan({
+          x: panX + (ev.clientX - startX),
+          y: panY + (ev.clientY - startY),
+        })
+      }
+      const onUp = () => {
+        window.removeEventListener('mousemove', onMove)
+        window.removeEventListener('mouseup', onUp)
+        setIsPanning(false)
+      }
+      window.addEventListener('mousemove', onMove)
+      window.addEventListener('mouseup', onUp)
+      return
+    }
+
+    if (e.button !== 0) return
     const p = pxToCm(e.clientX, e.clientY)
 
     if (activeTool === 'select') {
@@ -250,27 +370,35 @@ export default function FloorCanvas2D() {
     }
   }
 
-  const handleMouseMove = (e: MouseEvent<HTMLCanvasElement>) => {
+  const handleMouseMove = (e: ReactMouseEvent<HTMLCanvasElement>) => {
+    if (isPanning) return
     const p = pxToCm(e.clientX, e.clientY)
     setCursorCm(p)
     if (dragStart) setDragCurrent(p)
   }
 
   const handleMouseUp = () => {
+    if (isPanning) return
     if (activeTool !== 'wall') return
     if (!dragStart || !dragCurrent) return
-    const dist = Math.hypot(dragCurrent.x - dragStart.x, dragCurrent.y - dragStart.y)
+    const dist = Math.hypot(
+      dragCurrent.x - dragStart.x,
+      dragCurrent.y - dragStart.y
+    )
     if (dist >= SNAP_CM) addWall(dragStart, dragCurrent)
     setDragStart(null)
     setDragCurrent(null)
   }
 
-  const cursorClass =
-    activeTool === 'select'
-      ? 'cursor-default block'
-      : activeTool === 'wall'
-        ? 'cursor-crosshair block'
-        : 'cursor-copy block'
+  const cursorClass = isPanning
+    ? 'cursor-grabbing block'
+    : spaceHeld
+      ? 'cursor-grab block'
+      : activeTool === 'select'
+        ? 'cursor-default block'
+        : activeTool === 'wall'
+          ? 'cursor-crosshair block'
+          : 'cursor-copy block'
 
   return (
     <div className="relative w-full h-full overflow-hidden bg-canvas">
@@ -280,7 +408,7 @@ export default function FloorCanvas2D() {
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
         onMouseLeave={() => {
-          if (dragStart) {
+          if (!isPanning && dragStart) {
             setDragStart(null)
             setDragCurrent(null)
           }

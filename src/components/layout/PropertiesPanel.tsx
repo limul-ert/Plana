@@ -28,7 +28,7 @@ export default function PropertiesPanel() {
   const activeFloorArea = getFloorAreaM2(activeFloor)
 
   return (
-    <aside className="w-80 bg-panel border-l border-line flex flex-col overflow-hidden select-none">
+    <aside className="w-full h-full bg-panel border-l border-line flex flex-col overflow-hidden select-none min-h-0">
       <div className="grid grid-cols-2 border-b border-line shrink-0 bg-surface">
         <button
           onClick={() => setRightTab('properties')}
@@ -53,11 +53,11 @@ export default function PropertiesPanel() {
       </div>
 
       {rightTab === 'rab' ? (
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 overflow-y-auto min-h-0">
           <RABPanel />
         </div>
       ) : (
-        <div className="flex-1 overflow-y-auto divide-y divide-line">
+        <div className="flex-1 overflow-y-auto divide-y divide-line min-h-0">
           <div className="p-4">
             <div className="text-[11px] font-mono uppercase tracking-wider text-muted mb-2">
               Proyek
@@ -129,7 +129,9 @@ export default function PropertiesPanel() {
             </div>
             {activeFloor.rooms.length === 0 ? (
               <p className="text-xs text-muted leading-relaxed">
-                Belum ada ruangan. Pilih tool <strong className="text-ink">Ruangan</strong>, klik titik sudut, lalu klik ganda atau klik titik awal untuk menutup.
+                Belum ada ruangan. Pilih tool{' '}
+                <strong className="text-ink">Ruangan</strong>, klik titik sudut,
+                lalu klik ganda atau klik titik awal untuk menutup.
               </p>
             ) : (
               <div className="space-y-1">
@@ -190,9 +192,16 @@ export default function PropertiesPanel() {
             <div className="font-mono uppercase tracking-wider text-ink mb-1">
               Pintasan
             </div>
-            <p><strong className="text-ink">Dinding</strong>: klik-drag lalu lepas.</p>
-            <p><strong className="text-ink">Ruangan</strong>: klik sudut, klik ganda untuk tutup.</p>
-            <p><strong className="text-ink">Pilih</strong>: klik area ruangan.</p>
+            <p>
+              <strong className="text-ink">Dinding</strong>: klik-drag lalu lepas.
+            </p>
+            <p>
+              <strong className="text-ink">Ruangan</strong>: klik sudut, klik ganda
+              untuk tutup.
+            </p>
+            <p>
+              <strong className="text-ink">Pilih</strong>: klik area ruangan.
+            </p>
           </div>
         </div>
       )}

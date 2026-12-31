@@ -2,6 +2,7 @@
 import type { Project, Floor, Wall, Point2D, QualityTier } from '../types'
 import { polygonAreaM2 } from '../engine/geometry'
 import { DEFAULT_PRICE_PER_M2 } from '../engine/rabEngine'
+import { saveProjectToDB } from '../engine/db'
 
 const makeId = () => Math.random().toString(36).slice(2, 10)
 
@@ -27,9 +28,25 @@ const createDefaultProject = (): Project => ({
   },
 })
 
+const normalizeProject = (raw: Project): Project => {
+  const quality: QualityTier = raw.settings?.quality ?? 'medium'
+  return {
+    ...raw,
+    createdAt: new Date(raw.createdAt),
+    updatedAt: new Date(raw.updatedAt),
+    settings: {
+      city: raw.settings?.city ?? 'Jakarta',
+      quality,
+      pricePerM2: raw.settings?.pricePerM2 ?? DEFAULT_PRICE_PER_M2[quality],
+    },
+  }
+}
+
 interface ProjectState {
   project: Project
   activeFloorLevel: number
+  lastSavedAt: Date | null
+  isSaving: boolean
   setProjectName: (name: string) => void
   setQuality: (quality: QualityTier) => void
   setPricePerM2: (price: number) => void
@@ -41,11 +58,16 @@ interface ProjectState {
   updateRoomName: (roomId: string, name: string) => void
   addFloor: () => void
   resetProject: () => void
+  newProject: () => void
+  loadProject: (project: Project) => void
+  saveCurrentProject: () => Promise<void>
 }
 
-export const useProjectStore = create<ProjectState>((set) => ({
+export const useProjectStore = create<ProjectState>((set, get) => ({
   project: createDefaultProject(),
   activeFloorLevel: 0,
+  lastSavedAt: null,
+  isSaving: false,
 
   setProjectName: (name) =>
     set((state) => ({
@@ -174,5 +196,39 @@ export const useProjectStore = create<ProjectState>((set) => ({
     set({
       project: createDefaultProject(),
       activeFloorLevel: 0,
+      lastSavedAt: null,
+      isSaving: false,
     }),
+
+  newProject: () =>
+    set({
+      project: createDefaultProject(),
+      activeFloorLevel: 0,
+      lastSavedAt: null,
+      isSaving: false,
+    }),
+
+  loadProject: (raw) =>
+    set(() => {
+      const project = normalizeProject(raw)
+      return {
+        project,
+        activeFloorLevel: 0,
+        lastSavedAt: project.updatedAt,
+        isSaving: false,
+      }
+    }),
+
+  saveCurrentProject: async () => {
+    const { project } = get()
+    set({ isSaving: true })
+    const stamped: Project = { ...project, updatedAt: new Date() }
+    try {
+      await saveProjectToDB(stamped)
+      set({ project: stamped, lastSavedAt: stamped.updatedAt, isSaving: false })
+    } catch (err) {
+      console.error('Gagal menyimpan proyek:', err)
+      set({ isSaving: false })
+    }
+  },
 }))
