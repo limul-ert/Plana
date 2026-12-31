@@ -10,6 +10,7 @@ const tools: { id: ToolType; label: string; icon: typeof MousePointer2 }[] = [
 export default function ToolbarLeft() {
   const activeTool = useUIStore((s) => s.activeTool)
   const setActiveTool = useUIStore((s) => s.setActiveTool)
+  const setViewMode = useUIStore((s) => s.setViewMode)
 
   return (
     <aside className="w-16 flex flex-col items-center gap-2 py-3 bg-slate-950 border-r border-slate-800 select-none">
@@ -18,7 +19,10 @@ export default function ToolbarLeft() {
         return (
           <button
             key={id}
-            onClick={() => setActiveTool(id)}
+            onClick={() => {
+              setActiveTool(id)
+              setViewMode('2d')
+            }}
             title={label}
             className={`group relative flex flex-col items-center justify-center w-12 h-12 rounded-lg transition border ${
               active
