@@ -214,14 +214,18 @@ export default function FloorCanvas2D() {
         const n = Math.max(2, Math.round(w / 40))
         ctx.fillStyle = isSel ? '#fca5a5' : (isLight ? '#78716c' : '#d6d3d1')
         for (let i = 0; i <= n; i++) { const x = -w / 2 + (w * i) / n; ctx.fillRect(x - 2, -t / 2, 4, t) }
-      } else {
+      } else if (el.type === 'furniture') {
+        const fw = width * zoom, fd = (el.depth ?? 60) * zoom
+        ctx.fillStyle = isSel ? '#fca5a5' : (isLight ? '#d6d3cb' : '#475569'); ctx.fillRect(-fw / 2, -fd / 2, fw, fd)
+        ctx.strokeStyle = isSel ? '#b91c1c' : (isLight ? '#57534e' : '#94a3b8'); ctx.lineWidth = 1.5; ctx.strokeRect(-fw / 2, -fd / 2, fw, fd)
+      } else if (el.type === 'column') {
         const s = width * zoom
         ctx.fillStyle = isSel ? '#fca5a5' : (isLight ? '#64748b' : '#94a3b8'); ctx.fillRect(-s / 2, -s / 2, s, s)
         ctx.strokeStyle = isSel ? '#b91c1c' : (isLight ? '#1e293b' : '#e2e8f0'); ctx.lineWidth = 1.5; ctx.strokeRect(-s / 2, -s / 2, s, s)
       }
       ctx.restore()
       // Label nama elemen supaya jelas ada di situ
-      const label = el.type === 'door' ? 'Pintu' : el.type === 'window' ? 'Jendela' : el.type === 'fence' ? 'Pagar' : 'Tiang'
+      const label = el.type === 'furniture' ? el.name : el.type === 'door' ? 'Pintu' : el.type === 'window' ? 'Jendela' : el.type === 'fence' ? 'Pagar' : 'Tiang'
       ctx.fillStyle = isLight ? '#18181b' : '#e4e4e7'
       ctx.font = '600 10px system-ui, sans-serif'; ctx.textAlign = 'center'
       ctx.fillText(label, cx, cy - Math.max(t, 14) - 6)
@@ -257,11 +261,11 @@ export default function FloorCanvas2D() {
     }
 
     // Element preview hover
-    const isElementPreview = activeTool === 'door' || activeTool === 'window' || activeTool === 'fence' || activeTool === 'column'
+    const isElementPreview = activeTool === 'door' || activeTool === 'window' || activeTool === 'fence' || activeTool === 'column' || activeTool === 'furniture'
     if (isElementPreview) {
       const elType: ElementType = activeTool
       const def = getCatalogItem(elType, selectedVariant)
-      const isCol = elType === 'column'
+      const isCol = elType === 'column' || elType === 'furniture'
       const snapWall = isCol ? null : findNearestWall(cursorCm, activeFloor.walls)
       const pos = snapWall ? snapWall.point : cursorCm
       const angle = snapWall ? snapWall.angleDeg : 0
@@ -304,9 +308,9 @@ export default function FloorCanvas2D() {
       if (roomDraft.length >= 3) { const first = roomDraft[0]; if (Math.hypot(p.x - first.x, p.y - first.y) <= 30) { finishRoom(roomDraft); return } }
       setRoomDraft((prev) => [...prev, p]); return
     }
-    if (activeTool === 'door' || activeTool === 'window' || activeTool === 'fence' || activeTool === 'column') {
+    if (activeTool === 'door' || activeTool === 'window' || activeTool === 'fence' || activeTool === 'column' || activeTool === 'furniture') {
       const elType: ElementType = activeTool
-      if (elType === 'column') { addElement(elType, p, 0, selectedVariant); return }
+      if (elType === 'column' || elType === 'furniture') { addElement(elType, p, 0, selectedVariant); return }
       const snapWall = findNearestWall(p, activeFloor.walls)
       if (snapWall) addElement(elType, snapWall.point, snapWall.angleDeg, selectedVariant)
       else addElement(elType, p, 0, selectedVariant)   // fallback: pasang di posisi klik
@@ -336,3 +340,4 @@ export default function FloorCanvas2D() {
     </div>
   )
 }
+

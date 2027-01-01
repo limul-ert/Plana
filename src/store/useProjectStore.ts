@@ -5,6 +5,7 @@ import { DEFAULT_PRICE_PER_M2 } from '../engine/rabEngine'
 import { detectRoomsFromWalls } from '../engine/wallAnalysis'
 import { saveProjectToDB } from '../engine/db'
 import { getCatalogItem, getDefaultVariant } from '../data/catalog'
+import { buildTemplate } from '../data/templates'
 
 const makeId = () => Math.random().toString(36).slice(2, 10)
 const createEmptyFloor = (level: number): Floor => ({ id: makeId(), level, height: 300, walls: [], rooms: [], elements: [] })
@@ -50,6 +51,7 @@ interface ProjectState {
   updateElementVariant: (id: string, variant: string) => void
   removeElement: (elementId: string) => void
   detectRoomsFromCurrentWalls: () => number
+  loadTemplate: (tipe: 36 | 45 | 60) => void
   addFloor: () => void
   resetProject: () => void
   newProject: () => void
@@ -126,6 +128,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     return newRooms.length
   },
 
+  loadTemplate: (tipe) => set(() => { const p = buildTemplate(tipe); return { project: p, activeFloorLevel: 0, lastSavedAt: null, isSaving: false } }),
   addFloor: () => set((s) => ({ project: { ...s.project, floors: [...s.project.floors, createEmptyFloor(s.project.floors.length)], updatedAt: new Date() } })),
   resetProject: () => set({ project: createDefaultProject(), activeFloorLevel: 0, lastSavedAt: null, isSaving: false }),
   newProject: () => set({ project: createDefaultProject(), activeFloorLevel: 0, lastSavedAt: null, isSaving: false }),
@@ -137,3 +140,4 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     catch (err) { console.error(err); set({ isSaving: false }) }
   },
 }))
+

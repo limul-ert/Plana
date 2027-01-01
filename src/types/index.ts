@@ -6,7 +6,7 @@ export interface Project { id: string; name: string; floors: Floor[]; createdAt:
 export interface Floor { id: string; level: number; height: number; walls: Wall[]; rooms: Room[]; elements: Element[] }
 export interface Wall { id: string; start: Point2D; end: Point2D; thickness: number; height: number }
 export interface Room { id: string; name: string; polygon: Point2D[]; area: number }
-export type ElementType = 'door' | 'window' | 'fence' | 'column'
+export type ElementType = 'door' | 'window' | 'fence' | 'column' | 'furniture'
 export interface Element {
   id: string
   type: ElementType
@@ -23,3 +23,4 @@ export interface RABCategory { category: string; items: RABItem[]; subtotal: num
 export interface RABResult { total: number; breakdown: RABCategory[]; contingency: number; grandTotal: number }
 export interface MaterialPrice { id: string; name: string; unit: string; price: number }
 export interface RABPerM2Summary { areaM2: number; pricePerM2: number; subtotal: number; contingencyRate: number; contingency: number; grandTotal: number }
+

@@ -1,4 +1,4 @@
-﻿import { MousePointer2, BrickWall, Pentagon, DoorOpen, Columns2, Fence, Square, PenLine } from 'lucide-react'
+﻿import { MousePointer2, BrickWall, Pentagon, DoorOpen, Columns2, Fence, Square, PenLine, Armchair } from 'lucide-react'
 import { useUIStore, type ToolType } from '../../store/useUIStore'
 
 const tools: { id: ToolType; label: string; icon: typeof MousePointer2 }[] = [
@@ -10,6 +10,7 @@ const tools: { id: ToolType; label: string; icon: typeof MousePointer2 }[] = [
   { id: 'window', label: 'Jendela', icon: Columns2 },
   { id: 'fence', label: 'Pagar', icon: Fence },
   { id: 'column', label: 'Tiang', icon: Square },
+  { id: 'furniture', label: 'Furnitur', icon: Armchair },
 ]
 
 export default function ToolbarLeft() {
@@ -32,3 +33,4 @@ export default function ToolbarLeft() {
     </aside>
   )
 }
+

@@ -16,6 +16,7 @@ export default function PropertiesPanel() {
   const project = useProjectStore((s) => s.project)
   const activeFloorLevel = useProjectStore((s) => s.activeFloorLevel)
   const setProjectName = useProjectStore((s) => s.setProjectName)
+  const loadTemplate = useProjectStore((s) => s.loadTemplate)
   const setWallFinish = useProjectStore((s) => s.setWallFinish)
   const addFloor = useProjectStore((s) => s.addFloor)
   const setActiveFloor = useProjectStore((s) => s.setActiveFloor)
@@ -63,6 +64,17 @@ export default function PropertiesPanel() {
             <input type="text" value={project.name} onChange={(e) => setProjectName(e.target.value)} className="w-full rounded-md bg-surface border border-line px-3 py-1.5 text-sm text-ink focus:outline-none focus:border-accent" />
           </div>
 
+          <div className="p-4 space-y-2">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-muted">Template Rumah</div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {([36, 45, 60] as const).map((t) => (
+                <button key={t} onClick={() => { if (window.confirm(`Muat template tipe ${t}? Proyek saat ini akan diganti.`)) loadTemplate(t) }}
+                  className="px-2 py-1.5 rounded-md border border-line bg-surface text-muted hover:text-ink hover:border-accent text-[11px] font-mono transition">
+                  Tipe {t}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="p-4 space-y-2">
             <div className="text-[11px] font-mono uppercase tracking-wider text-muted">Gaya Tembok 3D</div>
             <div className="grid grid-cols-3 gap-1.5">
@@ -167,3 +179,4 @@ export default function PropertiesPanel() {
     </aside>
   )
 }
+

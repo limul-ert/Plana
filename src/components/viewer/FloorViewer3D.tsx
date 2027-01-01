@@ -51,6 +51,16 @@ function ElementMesh({ el, yOffset, isLight }: { el: Element; yOffset: number; i
   const d = Math.max(0.20, (el.depth ?? 15) / 100)
   const angle = (-el.rotation * Math.PI) / 180
 
+  if (el.type === 'furniture') {
+    const colors: Record<string, string> = { sofa: '#6b7280', bed: '#e5e7eb', table: '#a16207', dining: '#92400e', wardrobe: '#78350f', fridge: '#cbd5e1', stove: '#374151', tv: '#111827', toilet: '#f8fafc' }
+    const color = colors[el.variant ?? ''] ?? '#94a3b8'
+    return (
+      <mesh position={[cx, yOffset + h / 2, cz]} rotation={[0, angle, 0]} castShadow receiveShadow>
+        <boxGeometry args={[w, h, (el.depth ?? 60) / 100]} />
+        <meshStandardMaterial color={color} roughness={0.7} metalness={el.variant === 'fridge' || el.variant === 'tv' ? 0.4 : 0.05} />
+      </mesh>
+    )
+  }
   if (el.type === 'door') {
     const isSliding = el.variant === 'sliding', isDouble = el.variant === 'double', isGarage = el.variant === 'garage'
     const wood = isLight ? '#8b3a1a' : '#b45309'
@@ -298,4 +308,5 @@ export default function FloorViewer3D() {
     </div>
   )
 }
+
 

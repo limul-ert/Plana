@@ -2,13 +2,13 @@
 import type { Point2D, ElementType } from '../types'
 import { getDefaultVariant } from '../data/catalog'
 
-export type ToolType = 'select' | 'wall' | 'polyline' | 'room' | 'door' | 'window' | 'fence' | 'column'
+export type ToolType = 'select' | 'wall' | 'polyline' | 'room' | 'door' | 'window' | 'fence' | 'column' | 'furniture'
 export type ViewMode = '2d' | '3d'
 export type ThemeMode = 'light' | 'dark'
 export type RightTab = 'properties' | 'rab'
 interface CanvasSize { width: number; height: number }
 
-const isElementTool = (t: ToolType): t is ElementType => t === 'door' || t === 'window' || t === 'fence' || t === 'column'
+const isElementTool = (t: ToolType): t is ElementType => t === 'door' || t === 'window' || t === 'fence' || t === 'column' || t === 'furniture'
 
 interface UIState {
   activeTool: ToolType; viewMode: ViewMode; theme: ThemeMode; rightTab: RightTab
@@ -69,3 +69,4 @@ export const useUIStore = create<UIState>((set, get) => ({
   setPanelWidth: (width) => set({ panelWidth: Math.min(640, Math.max(280, width)) }),
   setProjectsModalOpen: (open) => set({ projectsModalOpen: open }),
 }))
+

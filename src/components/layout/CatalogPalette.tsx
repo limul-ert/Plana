@@ -6,7 +6,7 @@ export default function CatalogPalette() {
   const activeTool = useUIStore((s) => s.activeTool)
   const selectedVariant = useUIStore((s) => s.selectedVariant)
   const setSelectedVariant = useUIStore((s) => s.setSelectedVariant)
-  const isEl = activeTool === 'door' || activeTool === 'window' || activeTool === 'fence' || activeTool === 'column'
+  const isEl = activeTool === 'door' || activeTool === 'window' || activeTool === 'fence' || activeTool === 'column' || activeTool === 'furniture'
   if (!isEl) return null
   const type: ElementType = activeTool
   return (
@@ -25,3 +25,4 @@ export default function CatalogPalette() {
     </div>
   )
 }
+
