@@ -12,7 +12,7 @@ const createEmptyFloor = (level: number): Floor => ({ id: makeId(), level, heigh
 const createDefaultProject = (): Project => ({
   id: makeId(), name: 'Rumah Tanpa Nama', floors: [createEmptyFloor(0)],
   createdAt: new Date(), updatedAt: new Date(),
-  settings: { city: 'jakarta', quality: 'medium', pricePerM2: DEFAULT_PRICE_PER_M2.medium, wallFinish: 'paint' },
+  settings: { city: 'jakarta', quality: 'medium', pricePerM2: DEFAULT_PRICE_PER_M2.medium, wallFinish: 'paint', wallColor: '#f7f4ee' },
 })
 const normalizeProject = (raw: Project): Project => {
   const quality: QualityTier = raw.settings?.quality ?? 'medium'
@@ -23,6 +23,7 @@ const normalizeProject = (raw: Project): Project => {
       city: raw.settings?.city ?? 'jakarta', quality,
       pricePerM2: raw.settings?.pricePerM2 ?? DEFAULT_PRICE_PER_M2[quality],
       wallFinish: raw.settings?.wallFinish ?? 'paint',
+      wallColor: raw.settings?.wallColor ?? '#f7f4ee',
     },
     floors: raw.floors.map((f) => ({
       ...f,
@@ -41,6 +42,7 @@ interface ProjectState {
   setQuality: (quality: QualityTier) => void
   setPricePerM2: (price: number) => void
   setWallFinish: (finish: WallFinish) => void
+  setWallColor: (color: string) => void
   setActiveFloor: (level: number) => void
   addWall: (start: Point2D, end: Point2D) => void
   removeWall: (wallId: string) => void
@@ -66,6 +68,7 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   setQuality: (quality) => set((s) => ({ project: { ...s.project, settings: { ...s.project.settings, quality, pricePerM2: DEFAULT_PRICE_PER_M2[quality] }, updatedAt: new Date() } })),
   setPricePerM2: (price) => set((s) => ({ project: { ...s.project, settings: { ...s.project.settings, pricePerM2: Math.max(0, Math.round(price)) }, updatedAt: new Date() } })),
   setWallFinish: (finish) => set((s) => ({ project: { ...s.project, settings: { ...s.project.settings, wallFinish: finish }, updatedAt: new Date() } })),
+  setWallColor: (color) => set((s) => ({ project: { ...s.project, settings: { ...s.project.settings, wallColor: color }, updatedAt: new Date() } })),
   setActiveFloor: (level) => set({ activeFloorLevel: level }),
 
   addWall: (start, end) => set((s) => {
@@ -140,4 +143,5 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
     catch (err) { console.error(err); set({ isSaving: false }) }
   },
 }))
+
 

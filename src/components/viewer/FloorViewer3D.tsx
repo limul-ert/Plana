@@ -38,14 +38,24 @@ const getRoofTex = () => canvasTex('roof', (ctx, s) => {
   for (let x = 8; x < s; x += 16) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, s); ctx.stroke() }
 }, 6, 3)
 
+function getWoodTex() {
+  return canvasTex('wood', (ctx, s) => {
+    ctx.fillStyle = '#a06a33'; ctx.fillRect(0, 0, s, s)
+    for (let i = 0; i < s; i += 16) {
+      ctx.strokeStyle = i % 32 === 0 ? 'rgba(60,30,10,0.35)' : 'rgba(255,220,170,0.18)'
+      ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(s, i); ctx.stroke()
+    }
+  }, 3, 3)
+}
 function WallMesh({ wall, yOffset, isActive, finish }: { wall: Wall; yOffset: number; isActive: boolean; finish: WallFinish }) {
   const dx = (wall.end.x - wall.start.x) / 100, dz = (wall.end.y - wall.start.y) / 100
   const length = Math.hypot(dx, dz); if (length < 0.01) return null
   const height = wall.height / 100, thickness = Math.max(0.08, wall.thickness / 100)
   const midX = (wall.start.x + wall.end.x) / 200, midZ = (wall.start.y + wall.end.y) / 200
   const angle = Math.atan2(-dz, dx)
-  const map = finish === 'brick' ? getBrickTex() : undefined
-  const color = finish === 'paint' ? '#f7f4ee' : finish === 'panel' ? '#9ca3af' : '#ffffff'
+  const wallColor = useProjectStore((s) => s.project.settings.wallColor)
+  const map = finish === 'brick' ? getBrickTex() : finish === 'wood' ? getWoodTex() : undefined
+  const color = finish === 'paint' ? wallColor : finish === 'panel' ? '#9ca3af' : finish === 'concrete' ? '#b8b5ad' : '#ffffff'
   return (
     <mesh position={[midX, yOffset + height / 2, midZ]} rotation={[0, angle, 0]} castShadow receiveShadow>
       <boxGeometry args={[length + thickness * 0.5, height, thickness]} />
@@ -70,8 +80,8 @@ function ElementMesh({ el, yOffset }: { el: Element; yOffset: number }) {
         <mesh position={[w / 2 + 0.05, h / 2, 0]} castShadow><boxGeometry args={[0.1, h + 0.1, d]} /><meshStandardMaterial color="#f1efe9" roughness={0.7} /></mesh>
         <mesh position={[0, h + 0.05, 0]} castShadow><boxGeometry args={[w + 0.2, 0.1, d]} /><meshStandardMaterial color="#f1efe9" roughness={0.7} /></mesh>
         <mesh position={[0, h / 2, 0]} castShadow>
-          <boxGeometry args={[w, h, d * 0.55]} />
-          <meshStandardMaterial color={v === 'sliding' ? '#9ec9f5' : v === 'garage' ? '#5b6573' : wood} transparent={v === 'sliding'} opacity={v === 'sliding' ? 0.55 : 1} roughness={0.55} metalness={v === 'sliding' ? 0.3 : 0.05} />
+          <boxGeometry args={[w, h, d * 0.92]} />
+          <meshStandardMaterial color={v === 'sliding' || v === 'glass' ? '#9ec9f5' : v === 'garage' ? '#5b6573' : wood} transparent={v === 'sliding' || v === 'glass'} opacity={v === 'sliding' || v === 'glass' ? 0.55 : 1} roughness={0.55} metalness={v === 'sliding' || v === 'glass' ? 0.3 : 0.05} />
         </mesh>
         {v === 'double' && <mesh position={[0, h / 2, d * 0.3]}><boxGeometry args={[0.04, h, 0.06]} /><meshStandardMaterial color="#3f2a1d" /></mesh>}
         {v !== 'sliding' && v !== 'garage' && (
@@ -85,32 +95,28 @@ function ElementMesh({ el, yOffset }: { el: Element; yOffset: number }) {
 
   if (el.type === 'window') {
     const v = el.variant ?? 'casement'
-    const mull = v === 'fixed_large' ? 2 : v === 'small' ? 0 : 1
+    const mull = v === 'fixed_large' ? 2 : v === 'small' ? 0 : v === 'vertical' ? 0 : v === 'ribbon' ? 3 : 1
     const y0 = 0.9
+    const frosted = v === 'frosted'
     return (
       <group {...gp}>
-        <mesh position={[0, y0 + h / 2, 0]} castShadow>
-          <boxGeometry args={[w + 0.14, h + 0.14, d]} />
-          <meshStandardMaterial color="#f1efe9" roughness={0.65} />
-        </mesh>
         <mesh position={[0, y0 + h / 2, 0]}>
-          <boxGeometry args={[w, h, d * 0.7]} />
-          <meshStandardMaterial color="#bfe3ff" transparent opacity={0.35} roughness={0.03} metalness={0.6} />
+          <boxGeometry args={[w, h, d * 0.95]} />
+          <meshStandardMaterial color={frosted ? '#e2e8f0' : '#bfe3ff'} transparent opacity={frosted ? 0.75 : 0.32} roughness={frosted ? 0.5 : 0.03} metalness={frosted ? 0.05 : 0.6} />
         </mesh>
+        <mesh position={[-w / 2 - 0.05, y0 + h / 2, 0]} castShadow><boxGeometry args={[0.1, h + 0.14, d]} /><meshStandardMaterial color="#f1efe9" roughness={0.65} /></mesh>
+        <mesh position={[w / 2 + 0.05, y0 + h / 2, 0]} castShadow><boxGeometry args={[0.1, h + 0.14, d]} /><meshStandardMaterial color="#f1efe9" roughness={0.65} /></mesh>
+        <mesh position={[0, y0 + h + 0.05, 0]} castShadow><boxGeometry args={[w + 0.2, 0.1, d]} /><meshStandardMaterial color="#f1efe9" roughness={0.65} /></mesh>
+        <mesh position={[0, y0 - 0.05, 0]} castShadow><boxGeometry args={[w + 0.3, 0.1, d * 1.25]} /><meshStandardMaterial color="#dedad1" roughness={0.7} /></mesh>
         {Array.from({ length: mull }).map((_, i) => (
           <mesh key={i} position={[-w / 2 + (w * (i + 1)) / (mull + 1), y0 + h / 2, 0]}>
             <boxGeometry args={[0.06, h, d * 0.95]} />
             <meshStandardMaterial color="#e5e2da" roughness={0.6} />
           </mesh>
         ))}
-        <mesh position={[0, y0 - 0.05, 0]} castShadow>
-          <boxGeometry args={[w + 0.3, 0.1, d * 1.25]} />
-          <meshStandardMaterial color="#dedad1" roughness={0.7} />
-        </mesh>
       </group>
     )
   }
-
   if (el.type === 'fence') {
     const isIron = el.variant === 'iron'
     return (
@@ -382,3 +388,4 @@ export default function FloorViewer3D() {
     </div>
   )
 }
+

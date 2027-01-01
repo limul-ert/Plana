@@ -10,6 +10,8 @@ const WALL_FINISHES: { id: WallFinish; label: string }[] = [
   { id: 'paint', label: 'Cat' },
   { id: 'brick', label: 'Bata' },
   { id: 'panel', label: 'Panel' },
+  { id: 'wood', label: 'Kayu' },
+  { id: 'concrete', label: 'Beton' },
 ]
 
 export default function PropertiesPanel() {
@@ -18,6 +20,7 @@ export default function PropertiesPanel() {
   const setProjectName = useProjectStore((s) => s.setProjectName)
   const loadTemplate = useProjectStore((s) => s.loadTemplate)
   const setWallFinish = useProjectStore((s) => s.setWallFinish)
+  const setWallColor = useProjectStore((s) => s.setWallColor)
   const addFloor = useProjectStore((s) => s.addFloor)
   const setActiveFloor = useProjectStore((s) => s.setActiveFloor)
   const removeRoom = useProjectStore((s) => s.removeRoom)
@@ -179,4 +182,5 @@ export default function PropertiesPanel() {
     </aside>
   )
 }
+
 

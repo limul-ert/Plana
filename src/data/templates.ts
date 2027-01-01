@@ -50,7 +50,8 @@ export function buildTemplate(tipe: 36 | 45 | 60): Project {
     name: `Rumah Tipe ${tipe}`,
     createdAt: new Date(),
     updatedAt: new Date(),
-    settings: { city: 'jakarta', quality: 'medium', pricePerM2: DEFAULT_PRICE_PER_M2.medium, wallFinish: 'paint' },
+    settings: { city: 'jakarta', quality: 'medium', pricePerM2: DEFAULT_PRICE_PER_M2.medium, wallFinish: 'paint', wallColor: '#f7f4ee' },
     floors: [{ id: id(), level: 0, height: 300, walls, rooms, elements }],
   }
 }
+
