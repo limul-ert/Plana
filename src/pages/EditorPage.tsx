@@ -2,7 +2,6 @@
 import { Link } from 'react-router-dom'
 import {
   ArrowLeft,
-  Download,
   Save,
   LayoutGrid,
   Cuboid,
@@ -10,6 +9,9 @@ import {
   Moon,
   FolderOpen,
   Plus,
+  Download,
+  Image as ImageIcon,
+  FileText,
 } from 'lucide-react'
 import ToolbarLeft from '../components/layout/ToolbarLeft'
 import PropertiesPanel from '../components/layout/PropertiesPanel'
@@ -19,9 +21,13 @@ import FloorCanvas2D from '../components/editor/FloorCanvas2D'
 import FloorViewer3D from '../components/viewer/FloorViewer3D'
 import { useProjectStore } from '../store/useProjectStore'
 import { useUIStore } from '../store/useUIStore'
+import { usePriceStore } from '../store/usePriceStore'
+import { DEFAULT_MATERIAL_PRICES } from '../data/materialPrices'
+import { exportFloorPNG, exportRABPDF } from '../engine/exportEngine'
 
 export default function EditorPage() {
-  const projectName = useProjectStore((s) => s.project.name)
+  const project = useProjectStore((s) => s.project)
+  const activeFloorLevel = useProjectStore((s) => s.activeFloorLevel)
   const isSaving = useProjectStore((s) => s.isSaving)
   const saveCurrentProject = useProjectStore((s) => s.saveCurrentProject)
   const newProject = useProjectStore((s) => s.newProject)
@@ -34,7 +40,18 @@ export default function EditorPage() {
   const setPanelWidth = useUIStore((s) => s.setPanelWidth)
   const setProjectsModalOpen = useUIStore((s) => s.setProjectsModalOpen)
 
+  const overrides = usePriceStore((s) => s.overrides)
+
   const [justSaved, setJustSaved] = useState(false)
+  const [exportOpen, setExportOpen] = useState(false)
+
+  const projectName = project.name
+
+  const getBasePrice = (id: string) => {
+    const ov = overrides[id]
+    if (typeof ov === 'number' && !Number.isNaN(ov)) return ov
+    return DEFAULT_MATERIAL_PRICES.find((p) => p.id === id)?.defaultPrice ?? 0
+  }
 
   const handleSave = async () => {
     await saveCurrentProject()
@@ -82,6 +99,20 @@ export default function EditorPage() {
     ) {
       newProject()
     }
+  }
+
+  const handleExportPNG = () => {
+    const floor =
+      project.floors.find((f) => f.level === activeFloorLevel) ??
+      project.floors[0]
+    const ok = exportFloorPNG(project, floor)
+    if (!ok) window.alert('Belum ada dinding/ruangan untuk diexport.')
+    setExportOpen(false)
+  }
+
+  const handleExportPDF = () => {
+    exportRABPDF(project, getBasePrice)
+    setExportOpen(false)
   }
 
   return (
@@ -174,13 +205,31 @@ export default function EditorPage() {
             <span className="text-[11px] text-accent font-mono">✓</span>
           )}
 
-          <button
-            disabled
-            title="Export PDF/PNG (Fase 2)"
-            className="hidden md:flex items-center gap-1.5 rounded-md border border-line bg-panel px-2.5 py-1.5 text-xs text-muted opacity-60 cursor-not-allowed"
-          >
-            <Download size={13} /> Export
-          </button>
+          <div className="relative">
+            <button
+              onClick={() => setExportOpen((v) => !v)}
+              className="flex items-center gap-1.5 rounded-md border border-line bg-panel hover:bg-surface px-2.5 py-1.5 text-xs text-ink transition"
+              title="Export denah PNG / RAB PDF"
+            >
+              <Download size={13} /> Export
+            </button>
+            {exportOpen && (
+              <div className="absolute right-0 mt-1 w-48 rounded-md border border-line bg-surface shadow-lg py-1 z-50">
+                <button
+                  onClick={handleExportPNG}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-left hover:bg-panel text-ink"
+                >
+                  <ImageIcon size={13} /> Denah PNG (Lt {activeFloorLevel})
+                </button>
+                <button
+                  onClick={handleExportPDF}
+                  className="w-full flex items-center gap-2 px-3 py-2 text-xs text-left hover:bg-panel text-ink"
+                >
+                  <FileText size={13} /> RAB PDF
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
@@ -194,10 +243,7 @@ export default function EditorPage() {
           title="Geser untuk mengubah lebar panel"
           className="w-1.5 shrink-0 cursor-col-resize bg-line hover:bg-accent transition-colors"
         />
-        <div
-          style={{ width: panelWidth }}
-          className="shrink-0 h-full min-h-0"
-        >
+        <div style={{ width: panelWidth }} className="shrink-0 h-full min-h-0">
           <PropertiesPanel />
         </div>
       </div>
