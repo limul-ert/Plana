@@ -9,6 +9,16 @@ const MAJOR_GRID_CM = 100
 const SNAP_CM = 10
 const snap = (value: number) => Math.round(value / SNAP_CM) * SNAP_CM
 
+const distToSegment = (p: Point2D, a: Point2D, b: Point2D) => {
+  const dx = b.x - a.x
+  const dy = b.y - a.y
+  const len2 = dx * dx + dy * dy
+  if (len2 === 0) return Math.hypot(p.x - a.x, p.y - a.y)
+  let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2
+  t = Math.max(0, Math.min(1, t))
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
+}
+
 export default function FloorCanvas2D() {
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [size, setSize] = useState({ width: 800, height: 600 })
@@ -28,6 +38,8 @@ export default function FloorCanvas2D() {
   const setCursorCm = useUIStore((s) => s.setCursorCm)
   const selectedRoomId = useUIStore((s) => s.selectedRoomId)
   const setSelectedRoomId = useUIStore((s) => s.setSelectedRoomId)
+  const selectedWallId = useUIStore((s) => s.selectedWallId)
+  const setSelectedWallId = useUIStore((s) => s.setSelectedWallId)
 
   const activeFloor =
     project.floors.find((f) => f.level === activeFloorLevel) ?? project.floors[0]
@@ -234,7 +246,14 @@ export default function FloorCanvas2D() {
     }
 
     for (const w of activeFloor.walls) {
-      ctx.strokeStyle = isLight ? '#18181b' : '#f1f0ec'
+      const isSelectedWall = w.id === selectedWallId
+      ctx.strokeStyle = isSelectedWall
+        ? isLight
+          ? '#b91c1c'
+          : '#f87171'
+        : isLight
+          ? '#18181b'
+          : '#f1f0ec'
       ctx.lineWidth = Math.max(1.5, w.thickness * zoom)
       ctx.lineCap = 'round'
       ctx.beginPath()
@@ -310,6 +329,7 @@ export default function FloorCanvas2D() {
     roomDraft,
     cursorCm,
     selectedRoomId,
+    selectedWallId,
     theme,
   ])
 
@@ -341,10 +361,30 @@ export default function FloorCanvas2D() {
     const p = pxToCm(e.clientX, e.clientY)
 
     if (activeTool === 'select') {
-      const hit = [...activeFloor.rooms]
+      const hitRoom = [...activeFloor.rooms]
         .reverse()
         .find((r) => isPointInPolygon(p, r.polygon))
-      setSelectedRoomId(hit ? hit.id : null)
+      if (hitRoom) {
+        setSelectedRoomId(hitRoom.id)
+        setSelectedWallId(null)
+        return
+      }
+
+      let closestWall: { id: string; dist: number } | null = null
+      for (const w of activeFloor.walls) {
+        const d = distToSegment(p, w.start, w.end)
+        const tolerance = Math.max(20, w.thickness / 2 + 12)
+        if (d <= tolerance && (!closestWall || d < closestWall.dist)) {
+          closestWall = { id: w.id, dist: d }
+        }
+      }
+      if (closestWall) {
+        setSelectedRoomId(null)
+        setSelectedWallId(closestWall.id)
+      } else {
+        setSelectedRoomId(null)
+        setSelectedWallId(null)
+      }
       return
     }
 

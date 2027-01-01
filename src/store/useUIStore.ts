@@ -22,6 +22,7 @@ interface UIState {
   canvasSize: CanvasSize
   panelWidth: number
   selectedRoomId: string | null
+  selectedWallId: string | null
   projectsModalOpen: boolean
   setActiveTool: (tool: ToolType) => void
   setViewMode: (mode: ViewMode) => void
@@ -30,6 +31,7 @@ interface UIState {
   setRightTab: (tab: RightTab) => void
   setCursorCm: (pos: Point2D) => void
   setSelectedRoomId: (id: string | null) => void
+  setSelectedWallId: (id: string | null) => void
   setZoom: (zoom: number) => void
   setPan: (pan: Point2D) => void
   zoomAt: (factor: number, anchorPx: Point2D) => void
@@ -46,23 +48,28 @@ export const useUIStore = create<UIState>((set, get) => ({
   activeTool: 'wall',
   viewMode: '2d',
   theme: 'light',
-  rightTab: 'properties',
+  rightTab: 'rab',
   cursorCm: { x: 0, y: 0 },
   zoom: 1,
   pan: { x: 40, y: 40 },
   canvasSize: { width: 800, height: 600 },
-  panelWidth: 360,
+  panelWidth: 380,
   selectedRoomId: null,
+  selectedWallId: null,
   projectsModalOpen: false,
 
-  setActiveTool: (tool) => set({ activeTool: tool, selectedRoomId: null }),
+  setActiveTool: (tool) =>
+    set({ activeTool: tool, selectedRoomId: null, selectedWallId: null }),
   setViewMode: (mode) => set({ viewMode: mode }),
   setTheme: (theme) => set({ theme }),
   toggleTheme: () =>
     set((state) => ({ theme: state.theme === 'light' ? 'dark' : 'light' })),
   setRightTab: (tab) => set({ rightTab: tab }),
   setCursorCm: (pos) => set({ cursorCm: pos }),
-  setSelectedRoomId: (id) => set({ selectedRoomId: id }),
+  setSelectedRoomId: (id) =>
+    set({ selectedRoomId: id, selectedWallId: id ? null : get().selectedWallId }),
+  setSelectedWallId: (id) =>
+    set({ selectedWallId: id, selectedRoomId: id ? null : get().selectedRoomId }),
   setZoom: (zoom) => set({ zoom: clampZoom(zoom) }),
   setPan: (pan) => set({ pan }),
 
@@ -91,7 +98,7 @@ export const useUIStore = create<UIState>((set, get) => ({
   setCanvasSize: (canvasSize) => set({ canvasSize }),
 
   setPanelWidth: (width) =>
-    set({ panelWidth: Math.min(640, Math.max(260, width)) }),
+    set({ panelWidth: Math.min(640, Math.max(280, width)) }),
 
   setProjectsModalOpen: (open) => set({ projectsModalOpen: open }),
 }))

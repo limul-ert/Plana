@@ -1,7 +1,7 @@
 ﻿import { useProjectStore } from '../../store/useProjectStore'
 import { useUIStore } from '../../store/useUIStore'
 import { polygonPerimeterM } from '../../engine/geometry'
-import { getFloorAreaM2 } from '../../engine/rabEngine'
+import { getEffectiveFloorAreaM2 } from '../../engine/rabEngine'
 import RABPanel from '../rab/RABPanel'
 
 export default function PropertiesPanel() {
@@ -12,20 +12,37 @@ export default function PropertiesPanel() {
   const setActiveFloor = useProjectStore((s) => s.setActiveFloor)
   const removeRoom = useProjectStore((s) => s.removeRoom)
   const updateRoomName = useProjectStore((s) => s.updateRoomName)
+  const removeWall = useProjectStore((s) => s.removeWall)
+  const detectRoomsFromCurrentWalls = useProjectStore(
+    (s) => s.detectRoomsFromCurrentWalls
+  )
 
   const activeTool = useUIStore((s) => s.activeTool)
   const rightTab = useUIStore((s) => s.rightTab)
   const setRightTab = useUIStore((s) => s.setRightTab)
   const selectedRoomId = useUIStore((s) => s.selectedRoomId)
   const setSelectedRoomId = useUIStore((s) => s.setSelectedRoomId)
+  const selectedWallId = useUIStore((s) => s.selectedWallId)
+  const setSelectedWallId = useUIStore((s) => s.setSelectedWallId)
 
   const activeFloor =
     project.floors.find((f) => f.level === activeFloorLevel) ?? project.floors[0]
 
   const selectedRoom =
     activeFloor.rooms.find((r) => r.id === selectedRoomId) ?? null
+  const selectedWall =
+    activeFloor.walls.find((w) => w.id === selectedWallId) ?? null
 
-  const activeFloorArea = getFloorAreaM2(activeFloor)
+  const activeFloorArea = getEffectiveFloorAreaM2(activeFloor)
+
+  const handleDetectRooms = () => {
+    const count = detectRoomsFromCurrentWalls()
+    if (count === 0) {
+      window.alert(
+        'Belum ditemukan bidang dinding tertutup. Pastikan dinding saling bersambung hingga membentuk ruangan.'
+      )
+    }
+  }
 
   return (
     <aside className="w-full h-full bg-panel border-l border-line flex flex-col overflow-hidden select-none min-h-0">
@@ -116,22 +133,72 @@ export default function PropertiesPanel() {
               <span className="text-ink font-mono">{activeFloor.rooms.length}</span>
             </div>
             <div className="flex justify-between text-muted">
-              <span>Luas lantai ini</span>
+              <span>Luas efektif lantai</span>
               <span className="text-accent font-semibold font-mono">
                 {activeFloorArea.toFixed(2)} m²
               </span>
             </div>
           </div>
 
+          {selectedWall && (
+            <div className="p-4 space-y-3 bg-surface/60">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-muted">
+                Dinding Terpilih
+              </div>
+              <div className="flex justify-between text-xs text-muted">
+                <span>Panjang</span>
+                <span className="text-ink font-mono">
+                  {(
+                    Math.hypot(
+                      selectedWall.end.x - selectedWall.start.x,
+                      selectedWall.end.y - selectedWall.start.y
+                    ) / 100
+                  ).toFixed(2)}{' '}
+                  m
+                </span>
+              </div>
+              <div className="flex justify-between text-xs text-muted">
+                <span>Ketebalan</span>
+                <span className="text-ink font-mono">
+                  {selectedWall.thickness} cm
+                </span>
+              </div>
+              <div className="flex justify-between text-xs text-muted">
+                <span>Tinggi</span>
+                <span className="text-ink font-mono">
+                  {selectedWall.height} cm
+                </span>
+              </div>
+              <button
+                onClick={() => {
+                  removeWall(selectedWall.id)
+                  setSelectedWallId(null)
+                }}
+                className="w-full rounded-md bg-red-500/10 hover:bg-red-500/20 border border-red-500/30 px-3 py-1.5 text-xs text-red-600 dark:text-red-400 transition"
+              >
+                Hapus Dinding
+              </button>
+            </div>
+          )}
+
           <div className="p-4 space-y-3">
-            <div className="text-[11px] font-mono uppercase tracking-wider text-muted">
-              Daftar Ruangan
+            <div className="flex items-center justify-between">
+              <div className="text-[11px] font-mono uppercase tracking-wider text-muted">
+                Daftar Ruangan
+              </div>
+              <button
+                onClick={handleDetectRooms}
+                title="Deteksi ruangan otomatis dari dinding tertutup"
+                className="text-[11px] font-mono px-2 py-1 rounded-md border border-line bg-surface hover:border-accent text-ink transition"
+              >
+                Deteksi dari Dinding
+              </button>
             </div>
             {activeFloor.rooms.length === 0 ? (
               <p className="text-xs text-muted leading-relaxed">
-                Belum ada ruangan. Pilih tool{' '}
-                <strong className="text-ink">Ruangan</strong>, klik titik sudut,
-                lalu klik ganda atau klik titik awal untuk menutup.
+                Belum ada ruangan. Gambar dinding tertutup lalu klik{' '}
+                <strong className="text-ink">Deteksi dari Dinding</strong>, atau
+                pakai tool <strong className="text-ink">Ruangan</strong>.
               </p>
             ) : (
               <div className="space-y-1">
@@ -200,7 +267,8 @@ export default function PropertiesPanel() {
               untuk tutup.
             </p>
             <p>
-              <strong className="text-ink">Pilih</strong>: klik area ruangan.
+              <strong className="text-ink">Pilih</strong>: klik ruangan atau garis
+              dinding.
             </p>
           </div>
         </div>

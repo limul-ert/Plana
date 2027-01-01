@@ -2,6 +2,7 @@
 import type { Project, Floor, Wall, Point2D, QualityTier } from '../types'
 import { polygonAreaM2 } from '../engine/geometry'
 import { DEFAULT_PRICE_PER_M2 } from '../engine/rabEngine'
+import { detectRoomsFromWalls } from '../engine/wallAnalysis'
 import { saveProjectToDB } from '../engine/db'
 
 const makeId = () => Math.random().toString(36).slice(2, 10)
@@ -22,7 +23,7 @@ const createDefaultProject = (): Project => ({
   createdAt: new Date(),
   updatedAt: new Date(),
   settings: {
-    city: 'Jakarta',
+    city: 'jakarta',
     quality: 'medium',
     pricePerM2: DEFAULT_PRICE_PER_M2.medium,
   },
@@ -35,7 +36,7 @@ const normalizeProject = (raw: Project): Project => {
     createdAt: new Date(raw.createdAt),
     updatedAt: new Date(raw.updatedAt),
     settings: {
-      city: raw.settings?.city ?? 'Jakarta',
+      city: raw.settings?.city ?? 'jakarta',
       quality,
       pricePerM2: raw.settings?.pricePerM2 ?? DEFAULT_PRICE_PER_M2[quality],
     },
@@ -48,6 +49,7 @@ interface ProjectState {
   lastSavedAt: Date | null
   isSaving: boolean
   setProjectName: (name: string) => void
+  setCity: (cityId: string) => void
   setQuality: (quality: QualityTier) => void
   setPricePerM2: (price: number) => void
   setActiveFloor: (level: number) => void
@@ -56,6 +58,7 @@ interface ProjectState {
   addRoom: (polygon: Point2D[], name?: string) => void
   removeRoom: (roomId: string) => void
   updateRoomName: (roomId: string, name: string) => void
+  detectRoomsFromCurrentWalls: () => number
   addFloor: () => void
   resetProject: () => void
   newProject: () => void
@@ -72,6 +75,15 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
   setProjectName: (name) =>
     set((state) => ({
       project: { ...state.project, name, updatedAt: new Date() },
+    })),
+
+  setCity: (cityId) =>
+    set((state) => ({
+      project: {
+        ...state.project,
+        settings: { ...state.project.settings, city: cityId },
+        updatedAt: new Date(),
+      },
     })),
 
   setQuality: (quality) =>
@@ -182,6 +194,35 @@ export const useProjectStore = create<ProjectState>((set, get) => ({
         project: { ...state.project, floors, updatedAt: new Date() },
       }
     }),
+
+  detectRoomsFromCurrentWalls: () => {
+    const state = get()
+    const activeFloor = state.project.floors.find(
+      (f) => f.level === state.activeFloorLevel
+    )
+    if (!activeFloor) return 0
+    const faces = detectRoomsFromWalls(activeFloor.walls)
+    const newRooms = faces
+      .map((polygon, idx) => ({
+        id: makeId(),
+        name: `Ruangan ${idx + 1}`,
+        polygon,
+        area: polygonAreaM2(polygon),
+      }))
+      .filter((r) => r.area >= 0.5)
+
+    if (newRooms.length === 0) return 0
+
+    const floors = state.project.floors.map((floor) => {
+      if (floor.level !== state.activeFloorLevel) return floor
+      return { ...floor, rooms: newRooms }
+    })
+
+    set({
+      project: { ...state.project, floors, updatedAt: new Date() },
+    })
+    return newRooms.length
+  },
 
   addFloor: () =>
     set((state) => {
