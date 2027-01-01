@@ -47,22 +47,29 @@ function WallMesh({ wall, yOffset, isActive, isLight, finish }: { wall: Wall; yO
 
 function ElementMesh({ el, yOffset, isLight }: { el: Element; yOffset: number; isLight: boolean }) {
   const cx = el.position.x / 100, cz = el.position.y / 100
-  const w = el.width / 100, h = (el.height ?? 200) / 100, d = (el.depth ?? 10) / 100
+  const w = el.width / 100, h = (el.height ?? 200) / 100
+  const d = Math.max(0.20, (el.depth ?? 15) / 100)
   const angle = (-el.rotation * Math.PI) / 180
 
   if (el.type === 'door') {
     const isSliding = el.variant === 'sliding', isDouble = el.variant === 'double', isGarage = el.variant === 'garage'
+    const wood = isLight ? '#8b3a1a' : '#b45309'
     return (
       <group position={[cx, yOffset + h / 2, cz]} rotation={[0, angle, 0]}>
-        {isDouble ? (
-          <>
-            <mesh position={[-w / 4, 0, 0]} castShadow><boxGeometry args={[w / 2 - 0.02, h, d]} /><meshStandardMaterial color={isLight ? '#7c2d12' : '#92400e'} roughness={0.6} /></mesh>
-            <mesh position={[w / 4, 0, 0]} castShadow><boxGeometry args={[w / 2 - 0.02, h, d]} /><meshStandardMaterial color={isLight ? '#7c2d12' : '#92400e'} roughness={0.6} /></mesh>
-          </>
-        ) : (
-          <mesh castShadow>
-            <boxGeometry args={[w, h, d]} />
-            <meshStandardMaterial color={isSliding ? '#93c5fd' : isGarage ? '#64748b' : (isLight ? '#7c2d12' : '#92400e')} transparent={isSliding} opacity={isSliding ? 0.45 : 1} roughness={isSliding ? 0.1 : 0.6} metalness={isSliding ? 0.3 : 0.05} />
+        <mesh castShadow>
+          <boxGeometry args={[w, h, d]} />
+          <meshStandardMaterial color={isSliding ? '#93c5fd' : isGarage ? '#64748b' : wood} transparent={isSliding} opacity={isSliding ? 0.5 : 1} roughness={0.55} metalness={0.05} />
+        </mesh>
+        {isDouble && (
+          <mesh position={[0, 0, 0.03]} castShadow>
+            <boxGeometry args={[0.04, h, d + 0.02]} />
+            <meshStandardMaterial color={isLight ? '#3f2a1d' : '#e2e8f0'} roughness={0.5} />
+          </mesh>
+        )}
+        {isGarage && (
+          <mesh position={[0, 0, 0.02]}>
+            <boxGeometry args={[w + 0.06, h + 0.06, d - 0.02]} />
+            <meshStandardMaterial color="#475569" roughness={0.6} wireframe />
           </mesh>
         )}
       </group>
@@ -73,11 +80,22 @@ function ElementMesh({ el, yOffset, isLight }: { el: Element; yOffset: number; i
     const mull = el.variant === 'fixed_large' ? 2 : el.variant === 'small' ? 0 : 1
     return (
       <group position={[cx, yOffset + 0.9 + h / 2, cz]} rotation={[0, angle, 0]}>
-        <mesh castShadow><boxGeometry args={[w + 0.1, h + 0.1, 0.1]} /><meshStandardMaterial color={isLight ? '#334155' : '#94a3b8'} roughness={0.7} /></mesh>
-        <mesh position={[0, 0, 0.07]}><boxGeometry args={[w, h, 0.04]} /><meshStandardMaterial color="#93c5fd" transparent opacity={0.42} roughness={0.1} metalness={0.25} /></mesh>
+        <mesh castShadow>
+          <boxGeometry args={[w + 0.12, h + 0.12, d]} />
+          <meshStandardMaterial color={isLight ? '#334155' : '#cbd5e1'} roughness={0.6} />
+        </mesh>
+        <mesh position={[0, 0, d / 2 + 0.005]}>
+          <boxGeometry args={[w, h, 0.03]} />
+          <meshStandardMaterial color="#60a5fa" transparent opacity={0.55} roughness={0.08} metalness={0.35} />
+        </mesh>
+        <mesh position={[0, 0, -(d / 2 + 0.005)]}>
+          <boxGeometry args={[w, h, 0.03]} />
+          <meshStandardMaterial color="#60a5fa" transparent opacity={0.55} roughness={0.08} metalness={0.35} />
+        </mesh>
         {Array.from({ length: mull }).map((_, i) => (
-          <mesh key={i} position={[-w / 2 + (w * (i + 1)) / (mull + 1), 0, 0.1]}>
-            <boxGeometry args={[0.04, h, 0.04]} /><meshStandardMaterial color="#334155" roughness={0.5} />
+          <mesh key={i} position={[-w / 2 + (w * (i + 1)) / (mull + 1), 0, d / 2 + 0.02]}>
+            <boxGeometry args={[0.04, h, 0.04]} />
+            <meshStandardMaterial color="#1e293b" roughness={0.5} />
           </mesh>
         ))}
       </group>
@@ -100,7 +118,7 @@ function ElementMesh({ el, yOffset, isLight }: { el: Element; yOffset: number; i
           </>
         ) : (
           <mesh castShadow receiveShadow>
-            <boxGeometry args={[w, h, d]} />
+            <boxGeometry args={[w, h, Math.max(0.15, d)]} />
             <meshStandardMaterial color={el.variant === 'brick' ? '#b45309' : '#9ca3af'} roughness={0.9} />
           </mesh>
         )}
@@ -280,3 +298,4 @@ export default function FloorViewer3D() {
     </div>
   )
 }
+
