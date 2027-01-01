@@ -2,18 +2,28 @@
 import { useUIStore } from '../../store/useUIStore'
 import { polygonPerimeterM } from '../../engine/geometry'
 import { getEffectiveFloorAreaM2 } from '../../engine/rabEngine'
+import { CATALOG } from '../../data/catalog'
 import RABPanel from '../rab/RABPanel'
+import type { WallFinish } from '../../types'
+
+const WALL_FINISHES: { id: WallFinish; label: string }[] = [
+  { id: 'paint', label: 'Cat' },
+  { id: 'brick', label: 'Bata' },
+  { id: 'panel', label: 'Panel' },
+]
 
 export default function PropertiesPanel() {
   const project = useProjectStore((s) => s.project)
   const activeFloorLevel = useProjectStore((s) => s.activeFloorLevel)
   const setProjectName = useProjectStore((s) => s.setProjectName)
+  const setWallFinish = useProjectStore((s) => s.setWallFinish)
   const addFloor = useProjectStore((s) => s.addFloor)
   const setActiveFloor = useProjectStore((s) => s.setActiveFloor)
   const removeRoom = useProjectStore((s) => s.removeRoom)
   const updateRoomName = useProjectStore((s) => s.updateRoomName)
   const removeWall = useProjectStore((s) => s.removeWall)
   const removeElement = useProjectStore((s) => s.removeElement)
+  const updateElementVariant = useProjectStore((s) => s.updateElementVariant)
   const detectRoomsFromCurrentWalls = useProjectStore((s) => s.detectRoomsFromCurrentWalls)
 
   const activeTool = useUIStore((s) => s.activeTool)
@@ -53,6 +63,18 @@ export default function PropertiesPanel() {
             <input type="text" value={project.name} onChange={(e) => setProjectName(e.target.value)} className="w-full rounded-md bg-surface border border-line px-3 py-1.5 text-sm text-ink focus:outline-none focus:border-accent" />
           </div>
 
+          <div className="p-4 space-y-2">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-muted">Gaya Tembok 3D</div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {WALL_FINISHES.map((f) => (
+                <button key={f.id} onClick={() => setWallFinish(f.id)}
+                  className={`px-2 py-1.5 rounded-md border text-[11px] font-mono transition ${project.settings.wallFinish === f.id ? 'border-accent bg-accent-soft text-accent font-semibold' : 'border-line bg-surface text-muted hover:text-ink'}`}>
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="p-4 space-y-3">
             <div className="flex items-center justify-between">
               <div className="text-[11px] font-mono uppercase tracking-wider text-muted">Lantai</div>
@@ -71,12 +93,23 @@ export default function PropertiesPanel() {
             <div className="flex justify-between text-muted"><span>Dinding</span><span className="text-ink font-mono">{activeFloor.walls.length}</span></div>
             <div className="flex justify-between text-muted"><span>Ruangan</span><span className="text-ink font-mono">{activeFloor.rooms.length}</span></div>
             <div className="flex justify-between text-muted"><span>Pintu / Jendela</span><span className="text-ink font-mono">{activeFloor.elements.filter((e) => e.type === 'door').length} / {activeFloor.elements.filter((e) => e.type === 'window').length}</span></div>
+            <div className="flex justify-between text-muted"><span>Pagar / Tiang</span><span className="text-ink font-mono">{activeFloor.elements.filter((e) => e.type === 'fence').length} / {activeFloor.elements.filter((e) => e.type === 'column').length}</span></div>
             <div className="flex justify-between text-muted"><span>Luas efektif</span><span className="text-accent font-semibold font-mono">{activeFloorArea.toFixed(2)} m²</span></div>
           </div>
 
           {selectedElement && (
             <div className="p-4 space-y-3 bg-surface/60">
-              <div className="text-[11px] font-mono uppercase tracking-wider text-muted">{selectedElement.type === 'door' ? 'Pintu' : 'Jendela'} Terpilih</div>
+              <div className="text-[11px] font-mono uppercase tracking-wider text-muted">Elemen Terpilih</div>
+              <div className="text-xs font-medium text-ink">{selectedElement.name}</div>
+              <div className="text-[11px] font-mono uppercase tracking-wider text-muted pt-1">Varian</div>
+              <div className="grid grid-cols-2 gap-1.5">
+                {CATALOG[selectedElement.type].map((item) => (
+                  <button key={item.id} onClick={() => updateElementVariant(selectedElement.id, item.id)}
+                    className={`px-2 py-1.5 rounded-md border text-[10px] font-mono transition ${selectedElement.variant === item.id ? 'border-accent bg-accent-soft text-accent font-semibold' : 'border-line bg-surface text-muted hover:text-ink'}`}>
+                    {item.label}
+                  </button>
+                ))}
+              </div>
               <div className="flex justify-between text-xs text-muted"><span>Dimensi</span><span className="text-ink font-mono">{selectedElement.width}×{selectedElement.height} cm</span></div>
               <div className="flex justify-between text-xs text-muted"><span>Posisi</span><span className="text-ink font-mono">({selectedElement.position.x}, {selectedElement.position.y})</span></div>
               <div className="flex justify-between text-xs text-muted"><span>Rotasi</span><span className="text-ink font-mono">{selectedElement.rotation.toFixed(0)}°</span></div>
@@ -105,8 +138,7 @@ export default function PropertiesPanel() {
               <div className="space-y-1">
                 {activeFloor.rooms.map((r) => (
                   <button key={r.id} onClick={() => setSelectedRoomId(r.id)} className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-md text-xs border transition ${r.id === selectedRoomId ? 'bg-accent-soft border-accent text-ink font-medium' : 'bg-surface border-line text-muted hover:text-ink'}`}>
-                    <span className="truncate">{r.name}</span>
-                    <span className="font-mono text-[11px]">{r.area} m²</span>
+                    <span className="truncate">{r.name}</span><span className="font-mono text-[11px]">{r.area} m²</span>
                   </button>
                 ))}
               </div>
@@ -125,9 +157,10 @@ export default function PropertiesPanel() {
 
           <div className="p-4 text-[11px] text-muted space-y-1">
             <div className="font-mono uppercase tracking-wider text-ink mb-1">Pintasan</div>
-            <p><strong className="text-ink">Pintu / Jendela</strong>: pilih tool, klik di dekat dinding.</p>
-            <p><strong className="text-ink">Pilih</strong>: klik elemen/dinding/ruangan.</p>
-            <p className="pt-1 text-muted">Tool aktif: <strong className="text-ink">{activeTool}</strong></p>
+            <p><strong className="text-ink">Poli</strong>: klik sudut dinding, klik ganda selesai.</p>
+            <p><strong className="text-ink">Pintu/Jendela/Pagar</strong>: pilih varian di bawah, klik dinding.</p>
+            <p><strong className="text-ink">Tiang</strong>: klik bebas di denah.</p>
+            <p className="pt-1">Tool aktif: <strong className="text-ink">{activeTool}</strong></p>
           </div>
         </div>
       )}
