@@ -7,16 +7,12 @@ import { getCatalogItem } from '../../data/catalog'
 import CatalogPalette from '../layout/CatalogPalette'
 import type { Point2D, ElementType } from '../../types'
 
-const GRID_CM = 50
-const MAJOR_GRID_CM = 100
-const SNAP_CM = 10
+const GRID_CM = 50, MAJOR_GRID_CM = 100, SNAP_CM = 10
 const snap = (v: number) => Math.round(v / SNAP_CM) * SNAP_CM
 const distToSegment = (p: Point2D, a: Point2D, b: Point2D) => {
-  const dx = b.x - a.x, dy = b.y - a.y
-  const len2 = dx * dx + dy * dy
+  const dx = b.x - a.x, dy = b.y - a.y, len2 = dx * dx + dy * dy
   if (len2 === 0) return Math.hypot(p.x - a.x, p.y - a.y)
-  let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2
-  t = Math.max(0, Math.min(1, t))
+  let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2; t = Math.max(0, Math.min(1, t))
   return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
 }
 
@@ -117,10 +113,8 @@ export default function FloorCanvas2D() {
   }
 
   useEffect(() => {
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
+    const canvas = canvasRef.current; if (!canvas) return
+    const ctx = canvas.getContext('2d'); if (!ctx) return
     const isLight = theme === 'light'
     const dpr = window.devicePixelRatio || 1
     canvas.width = size.width * dpr; canvas.height = size.height * dpr
@@ -128,25 +122,29 @@ export default function FloorCanvas2D() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
     ctx.fillStyle = isLight ? '#f6f5f1' : '#101113'
     ctx.fillRect(0, 0, size.width, size.height)
+
     const left = -pan.x / zoom, top = -pan.y / zoom, right = (size.width - pan.x) / zoom, bottom = (size.height - pan.y) / zoom
     const drawGrid = (stepCm: number, color: string) => {
       ctx.strokeStyle = color; ctx.lineWidth = 1
-      const startX = Math.floor(left / stepCm) * stepCm
-      for (let x = startX; x <= right; x += stepCm) { const sx = Math.round(x * zoom + pan.x) + 0.5; ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, size.height); ctx.stroke() }
-      const startY = Math.floor(top / stepCm) * stepCm
-      for (let y = startY; y <= bottom; y += stepCm) { const sy = Math.round(y * zoom + pan.y) + 0.5; ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(size.width, sy); ctx.stroke() }
+      const sX = Math.floor(left / stepCm) * stepCm
+      for (let x = sX; x <= right; x += stepCm) { const sx = Math.round(x * zoom + pan.x) + 0.5; ctx.beginPath(); ctx.moveTo(sx, 0); ctx.lineTo(sx, size.height); ctx.stroke() }
+      const sY = Math.floor(top / stepCm) * stepCm
+      for (let y = sY; y <= bottom; y += stepCm) { const sy = Math.round(y * zoom + pan.y) + 0.5; ctx.beginPath(); ctx.moveTo(0, sy); ctx.lineTo(size.width, sy); ctx.stroke() }
     }
     drawGrid(GRID_CM, isLight ? '#ebe8e0' : '#18191c')
     drawGrid(MAJOR_GRID_CM, isLight ? '#dedbd2' : '#27282c')
+
     const toSx = (x: number) => x * zoom + pan.x
     const toSy = (y: number) => y * zoom + pan.y
     const drawLabel = (text: string, x: number, y: number) => {
-      ctx.font = '600 12px ui-monospace, SFMono-Regular, Menlo, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+      ctx.font = '600 12px ui-monospace, monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
       const w = ctx.measureText(text).width + 12, h = 20, bx = x - w / 2, by = y - h / 2, r = 4
       ctx.beginPath(); ctx.moveTo(bx + r, by); ctx.arcTo(bx + w, by, bx + w, by + h, r); ctx.arcTo(bx + w, by + h, bx, by + h, r); ctx.arcTo(bx, by + h, bx, by, r); ctx.arcTo(bx, by, bx + w, by, r); ctx.closePath()
       ctx.fillStyle = isLight ? 'rgba(24,24,27,0.92)' : 'rgba(241,240,236,0.95)'; ctx.fill()
       ctx.fillStyle = isLight ? '#ffffff' : '#18181b'; ctx.fillText(text, x, y + 0.5); ctx.textBaseline = 'alphabetic'
     }
+
+    // Rooms
     for (const room of activeFloor.rooms) {
       if (room.polygon.length < 3) continue
       const isSel = room.id === selectedRoomId
@@ -157,51 +155,79 @@ export default function FloorCanvas2D() {
       ctx.fillStyle = isLight ? '#18181b' : '#e4e4e7'; ctx.font = '600 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText(room.name, toSx(cx), toSy(cy) - 6)
       ctx.fillStyle = isLight ? '#52525b' : '#a1a1aa'; ctx.font = '11px ui-monospace, monospace'; ctx.fillText(`${room.area} m²`, toSx(cx), toSy(cy) + 10)
     }
+
+    // Walls
     for (const w of activeFloor.walls) {
       const isSel = w.id === selectedWallId
       ctx.strokeStyle = isSel ? (isLight ? '#b91c1c' : '#f87171') : (isLight ? '#18181b' : '#f1f0ec')
       ctx.lineWidth = Math.max(1.5, w.thickness * zoom); ctx.lineCap = 'round'
       ctx.beginPath(); ctx.moveTo(toSx(w.start.x), toSy(w.start.y)); ctx.lineTo(toSx(w.end.x), toSy(w.end.y)); ctx.stroke()
     }
+
+    // Elements (pintu/jendela/pagar/tiang) — digambar di atas dinding, kontras + label
     for (const el of activeFloor.elements) {
       const isSel = el.id === selectedElementId
-      const cx = toSx(el.position.x), cy = toSy(el.position.y), w = el.width * zoom
-      ctx.save(); ctx.translate(cx, cy); ctx.rotate((el.rotation * Math.PI) / 180)
+      const variant = el.variant ?? (el.type === 'door' ? 'panel' : el.type === 'window' ? 'casement' : el.type === 'fence' ? 'brick' : 'concrete')
+      const width = el.width ?? (el.type === 'door' ? 90 : el.type === 'window' ? 100 : el.type === 'fence' ? 200 : 30)
+      const depth = el.depth ?? (el.type === 'door' || el.type === 'window' ? 10 : 15)
+      const cx = toSx(el.position.x), cy = toSy(el.position.y)
+      const w = width * zoom
+      const t = Math.max(8, depth * zoom)
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(((el.rotation ?? 0) * Math.PI) / 180)
+
       if (el.type === 'door') {
-        if (el.variant === 'sliding') {
-          ctx.fillStyle = isSel ? '#fca5a5' : (isLight ? '#ffffff' : '#18181b'); ctx.fillRect(-w / 2, -4, w / 2 - 2, 6); ctx.fillRect(2, -4, w / 2 - 2, 6)
-          ctx.strokeStyle = isSel ? '#b91c1c' : '#0f5c4d'; ctx.lineWidth = 1.5; ctx.strokeRect(-w / 2, -4, w / 2 - 2, 6); ctx.strokeRect(2, -4, w / 2 - 2, 6)
-        } else if (el.variant === 'double') {
-          ctx.fillStyle = isSel ? '#fca5a5' : (isLight ? '#ffffff' : '#18181b'); ctx.fillRect(-w / 2, -4, w, 8)
-          ctx.strokeStyle = isSel ? '#b91c1c' : (isLight ? '#7c2d12' : '#fbbf24'); ctx.lineWidth = 1.5
-          ctx.beginPath(); ctx.arc(-w / 2, 0, w / 2, 0, Math.PI / 2); ctx.stroke(); ctx.beginPath(); ctx.arc(w / 2, 0, w / 2, Math.PI / 2, Math.PI); ctx.stroke()
-        } else if (el.variant === 'garage') {
-          ctx.fillStyle = isSel ? '#fca5a5' : (isLight ? '#e5e7eb' : '#334155'); ctx.fillRect(-w / 2, -5, w, 10)
-          ctx.strokeStyle = isSel ? '#b91c1c' : (isLight ? '#374151' : '#cbd5e1'); ctx.lineWidth = 1.5; ctx.strokeRect(-w / 2, -5, w, 10)
-          for (let i = -2; i <= 2; i++) { ctx.beginPath(); ctx.moveTo(-w / 2, i * 2); ctx.lineTo(w / 2, i * 2); ctx.stroke() }
+        const fill = isSel ? '#fecaca' : (isLight ? '#ffffff' : '#1f2937')
+        const stroke = isSel ? '#b91c1c' : (isLight ? '#7c2d12' : '#fbbf24')
+        ctx.fillStyle = fill; ctx.strokeStyle = stroke; ctx.lineWidth = 2
+        if (variant === 'sliding') {
+          ctx.fillRect(-w / 2, -t / 2, w / 2 - 2, t); ctx.strokeRect(-w / 2, -t / 2, w / 2 - 2, t)
+          ctx.fillRect(2, -t / 2, w / 2 - 2, t); ctx.strokeRect(2, -t / 2, w / 2 - 2, t)
+        } else if (variant === 'double') {
+          ctx.fillRect(-w / 2, -t / 2, w, t); ctx.strokeRect(-w / 2, -t / 2, w, t)
+          ctx.beginPath(); ctx.moveTo(0, -t / 2); ctx.lineTo(0, t / 2); ctx.stroke()
+          ctx.lineWidth = 1.5
+          ctx.beginPath(); ctx.moveTo(-w / 2, 0); ctx.lineTo(-w / 2, -w / 2); ctx.stroke()
+          ctx.beginPath(); ctx.arc(-w / 2, 0, w / 2, -Math.PI / 2, 0); ctx.stroke()
+          ctx.beginPath(); ctx.moveTo(w / 2, 0); ctx.lineTo(w / 2, -w / 2); ctx.stroke()
+          ctx.beginPath(); ctx.arc(w / 2, 0, w / 2, Math.PI, Math.PI * 1.5); ctx.stroke()
+        } else if (variant === 'garage') {
+          ctx.fillStyle = isSel ? '#fecaca' : (isLight ? '#e5e7eb' : '#334155')
+          ctx.fillRect(-w / 2, -t / 2, w, t); ctx.strokeRect(-w / 2, -t / 2, w, t)
+          for (let i = 1; i < 4; i++) { const y = -t / 2 + (t * i) / 4; ctx.beginPath(); ctx.moveTo(-w / 2, y); ctx.lineTo(w / 2, y); ctx.stroke() }
         } else {
-          ctx.fillStyle = isSel ? '#fca5a5' : (isLight ? '#ffffff' : '#18181b'); ctx.fillRect(-w / 2, -4, w, 8)
-          ctx.strokeStyle = isSel ? '#b91c1c' : (isLight ? '#7c2d12' : '#fbbf24'); ctx.lineWidth = 1.5
-          ctx.beginPath(); ctx.moveTo(-w / 2, 0); ctx.lineTo(-w / 2, w); ctx.stroke(); ctx.beginPath(); ctx.arc(-w / 2, 0, w, 0, Math.PI / 2); ctx.stroke()
+          ctx.fillRect(-w / 2, -t / 2, w, t); ctx.strokeRect(-w / 2, -t / 2, w, t)
+          ctx.lineWidth = 1.5
+          ctx.beginPath(); ctx.moveTo(-w / 2, 0); ctx.lineTo(-w / 2, -w); ctx.stroke()
+          ctx.beginPath(); ctx.arc(-w / 2, 0, w, -Math.PI / 2, 0); ctx.stroke()
         }
       } else if (el.type === 'window') {
-        ctx.fillStyle = isSel ? '#93c5fd' : (isLight ? '#dbeafe' : '#1e3a8a'); ctx.fillRect(-w / 2, -4, w, 8)
-        ctx.strokeStyle = isSel ? '#1d4ed8' : '#2563eb'; ctx.lineWidth = 1.5; ctx.strokeRect(-w / 2, -4, w, 8)
-        const mull = el.variant === 'fixed_large' ? 3 : el.variant === 'small' ? 0 : 1
-        for (let i = 1; i <= mull; i++) { const x = -w / 2 + (w * i) / (mull + 1); ctx.beginPath(); ctx.moveTo(x, -4); ctx.lineTo(x, 4); ctx.stroke() }
+        const fill = isSel ? '#bfdbfe' : (isLight ? '#dbeafe' : '#1e3a8a')
+        const stroke = isSel ? '#1d4ed8' : '#2563eb'
+        ctx.fillStyle = fill; ctx.strokeStyle = stroke; ctx.lineWidth = 2
+        ctx.fillRect(-w / 2, -t / 2, w, t); ctx.strokeRect(-w / 2, -t / 2, w, t)
+        const mull = variant === 'fixed_large' ? 3 : variant === 'small' ? 0 : 1
+        for (let i = 1; i <= mull; i++) { const x = -w / 2 + (w * i) / (mull + 1); ctx.beginPath(); ctx.moveTo(x, -t / 2); ctx.lineTo(x, t / 2); ctx.stroke() }
       } else if (el.type === 'fence') {
-        ctx.strokeStyle = isSel ? '#b91c1c' : (isLight ? '#57534e' : '#a8a29e'); ctx.lineWidth = 3; ctx.setLineDash([6, 4])
+        const stroke = isSel ? '#b91c1c' : (isLight ? '#57534e' : '#a8a29e')
+        ctx.strokeStyle = stroke; ctx.lineWidth = 3; ctx.setLineDash([6, 4])
         ctx.beginPath(); ctx.moveTo(-w / 2, 0); ctx.lineTo(w / 2, 0); ctx.stroke(); ctx.setLineDash([])
         const n = Math.max(2, Math.round(w / 40))
         ctx.fillStyle = isSel ? '#fca5a5' : (isLight ? '#78716c' : '#d6d3d1')
-        for (let i = 0; i <= n; i++) { const x = -w / 2 + (w * i) / n; ctx.fillRect(x - 2, -6, 4, 12) }
+        for (let i = 0; i <= n; i++) { const x = -w / 2 + (w * i) / n; ctx.fillRect(x - 2, -t / 2, 4, t) }
       } else {
-        const s = el.width * zoom
+        const s = width * zoom
         ctx.fillStyle = isSel ? '#fca5a5' : (isLight ? '#64748b' : '#94a3b8'); ctx.fillRect(-s / 2, -s / 2, s, s)
         ctx.strokeStyle = isSel ? '#b91c1c' : (isLight ? '#1e293b' : '#e2e8f0'); ctx.lineWidth = 1.5; ctx.strokeRect(-s / 2, -s / 2, s, s)
       }
       ctx.restore()
+      // Label nama elemen supaya jelas ada di situ
+      const label = el.type === 'door' ? 'Pintu' : el.type === 'window' ? 'Jendela' : el.type === 'fence' ? 'Pagar' : 'Tiang'
+      ctx.fillStyle = isLight ? '#18181b' : '#e4e4e7'
+      ctx.font = '600 10px system-ui, sans-serif'; ctx.textAlign = 'center'
+      ctx.fillText(label, cx, cy - Math.max(t, 14) - 6)
     }
+
+    // Drag wall preview
     if (dragStart && dragCurrent) {
       const x1 = toSx(dragStart.x), y1 = toSy(dragStart.y), x2 = toSx(dragCurrent.x), y2 = toSy(dragCurrent.y)
       ctx.strokeStyle = isLight ? '#0f5c4d' : '#60a5fa'; ctx.lineWidth = Math.max(2, 15 * zoom); ctx.lineCap = 'round'; ctx.setLineDash([6, 6])
@@ -209,6 +235,8 @@ export default function FloorCanvas2D() {
       const lenM = Math.hypot(dragCurrent.x - dragStart.x, dragCurrent.y - dragStart.y) / 100
       if (lenM > 0.001) drawLabel(`${lenM.toFixed(2)} m`, (x1 + x2) / 2, (y1 + y2) / 2 - 16)
     }
+
+    // Room draft preview
     if (activeTool === 'room' && roomDraft.length > 0) {
       ctx.strokeStyle = isLight ? '#0f5c4d' : '#38bdf8'; ctx.lineWidth = 1.5; ctx.setLineDash([4, 4]); ctx.beginPath()
       roomDraft.forEach((pt, idx) => { if (idx === 0) ctx.moveTo(toSx(pt.x), toSy(pt.y)); else ctx.lineTo(toSx(pt.x), toSy(pt.y)) })
@@ -217,6 +245,8 @@ export default function FloorCanvas2D() {
       const last = roomDraft[roomDraft.length - 1]; const segLenM = Math.hypot(cursorCm.x - last.x, cursorCm.y - last.y) / 100
       if (segLenM > 0.001) drawLabel(`${segLenM.toFixed(2)} m`, (toSx(last.x) + toSx(cursorCm.x)) / 2, (toSy(last.y) + toSy(cursorCm.y)) / 2 - 14)
     }
+
+    // Polyline wall preview
     if (activeTool === 'polyline' && wallChain.length > 0) {
       ctx.strokeStyle = isLight ? '#0f5c4d' : '#38bdf8'; ctx.lineWidth = 2; ctx.setLineDash([6, 4]); ctx.beginPath()
       wallChain.forEach((pt, idx) => { if (idx === 0) ctx.moveTo(toSx(pt.x), toSy(pt.y)); else ctx.lineTo(toSx(pt.x), toSy(pt.y)) })
@@ -225,6 +255,8 @@ export default function FloorCanvas2D() {
       const last = wallChain[wallChain.length - 1]; const segLenM = Math.hypot(cursorCm.x - last.x, cursorCm.y - last.y) / 100
       if (segLenM > 0.001) drawLabel(`${segLenM.toFixed(2)} m`, (toSx(last.x) + toSx(cursorCm.x)) / 2, (toSy(last.y) + toSy(cursorCm.y)) / 2 - 14)
     }
+
+    // Element preview hover
     const isElementPreview = activeTool === 'door' || activeTool === 'window' || activeTool === 'fence' || activeTool === 'column'
     if (isElementPreview) {
       const elType: ElementType = activeTool
@@ -235,8 +267,8 @@ export default function FloorCanvas2D() {
       const angle = snapWall ? snapWall.angleDeg : 0
       ctx.save(); ctx.translate(toSx(pos.x), toSy(pos.y)); ctx.rotate((angle * Math.PI) / 180)
       const wPx = def.width * zoom
-      ctx.fillStyle = elType === 'door' ? 'rgba(251, 146, 60, 0.55)' : elType === 'window' ? 'rgba(96, 165, 250, 0.55)' : elType === 'fence' ? 'rgba(120, 113, 108, 0.55)' : 'rgba(100, 116, 139, 0.65)'
-      if (isCol) { const s = def.width * zoom; ctx.fillRect(-s / 2, -s / 2, s, s) } else ctx.fillRect(-wPx / 2, -4, wPx, 8)
+      ctx.fillStyle = elType === 'door' ? 'rgba(251, 146, 60, 0.7)' : elType === 'window' ? 'rgba(96, 165, 250, 0.7)' : elType === 'fence' ? 'rgba(120, 113, 108, 0.65)' : 'rgba(100, 116, 139, 0.7)'
+      if (isCol) { const s = def.width * zoom; ctx.fillRect(-s / 2, -s / 2, s, s) } else ctx.fillRect(-wPx / 2, -7, wPx, 14)
       ctx.restore()
     }
   }, [size, activeFloor.walls, activeFloor.rooms, activeFloor.elements, zoom, pan, dragStart, dragCurrent, activeTool, roomDraft, wallChain, cursorCm, selectedRoomId, selectedWallId, selectedElementId, selectedVariant, theme])
@@ -250,8 +282,9 @@ export default function FloorCanvas2D() {
     }
     if (e.button !== 0) return
     const p = pxToCm(e.clientX, e.clientY)
+
     if (activeTool === 'select') {
-      const hitEl = [...activeFloor.elements].reverse().find((el) => Math.hypot(p.x - el.position.x, p.y - el.position.y) <= Math.max(el.width, el.depth ?? 20) / 2 + 20)
+      const hitEl = [...activeFloor.elements].reverse().find((el) => Math.hypot(p.x - el.position.x, p.y - el.position.y) <= Math.max(el.width, el.depth ?? 20) / 2 + 25)
       if (hitEl) { setSelectedElementId(hitEl.id); return }
       const hitRoom = [...activeFloor.rooms].reverse().find((r) => isPointInPolygon(p, r.polygon))
       if (hitRoom) { setSelectedRoomId(hitRoom.id); return }
@@ -276,6 +309,7 @@ export default function FloorCanvas2D() {
       if (elType === 'column') { addElement(elType, p, 0, selectedVariant); return }
       const snapWall = findNearestWall(p, activeFloor.walls)
       if (snapWall) addElement(elType, snapWall.point, snapWall.angleDeg, selectedVariant)
+      else addElement(elType, p, 0, selectedVariant)   // fallback: pasang di posisi klik
     }
   }
 
